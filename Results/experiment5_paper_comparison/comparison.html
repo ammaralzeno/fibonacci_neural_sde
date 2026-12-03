@@ -1,0 +1,1083 @@
+<!doctype html><html><head><meta charset='utf-8'><title>Paper comparison</title>
+<style>body{font:15px system-ui;max-width:1400px;margin:30px auto;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;font-size:12px}.scroll{overflow:auto}</style></head><body>
+<h1>Fibonacci Neural SDE: published versus current results</h1>
+<nav aria-label="Report sections"><a href="#takeaways">Takeaways</a> | <a href="#paper-comparison">Paper versus our architectures</a> | <a href="#run-methods">How the runs were tested</a> | <a href="#terminology">Terminology</a> | <a href="#new-gate-inputs">New gate inputs</a> | <a href="#experiment5-visuals">Experiment 5 visuals</a></nav>
+<section id="takeaways" style="background:#f1f5f9;border:1px solid #d6e0ea;border-radius:8px;padding:16px 22px;margin:20px 0">
+<h2>Takeaways</h2><p>Regional variance led the earlier run at 100% synthetic training with 61.75% real-test accuracy. That was 0.12 percentage points above our original MoE and 0.08 points below the published MoE.</p>
+
+<ul>
+<li><strong>How much evidence is there for the accuracy gain?</strong> The paired comparison with the local original MoE had a Holm-adjusted p-value of 0.35 across ten classifier seeds. Each method in that pair used data from one generator seed, so repeatability across generator fits remains open.</li>
+<li><strong>The best method depended on the synthetic share.</strong> Temperature scheduling led at 25% (61.88%) and 75% (61.87%) synthetic data. Adaptive entropy led at 50% (61.86%).</li>
+<li><strong>Regional variance changed which classes were easier to predict.</strong> At 100% synthetic training, recall rose by 0.80 pp for DnTouch and 1.22 pp for NoTouch, and fell by 1.66 pp for UpTouch, relative to the local original MoE.</li>
+<li><strong>The trajectory results were mixed.</strong> At 100 steps, regional variance reduced the absolute cross-stock volatility gap from 0.791 to 0.626 pp, while the drawdown gap increased from 5.376 to 5.599 pp. Temperature scheduling had the lowest Bounce Jensen-Shannon distance (0.0339), and MLP had the lowest Break (0.0830) and Hover (0.0283) distances.</li>
+</ul>
+<!-- gate-input-summary:start -->
+
+<p><strong>New gate inputs.</strong> Two-stock integration run. The strongest new variant at 100% synthetic training was Regional variance + original inputs and price features, with 55.39% accuracy on real test data, versus 54.54% for the original MoE (+0.86 percentage points). The result remains exploratory (Holm-adjusted p = 1.00). The paper-scale gate-input run is still in progress. <a href="#new-gate-inputs">See all gate-input results</a>.</p>
+
+<!-- gate-input-summary:end -->
+
+<!-- takeaway-summary-slot -->
+</section>
+<h2 id="paper-comparison">Paper versus our architectures</h2>
+<p><b>This run matches the documented sample budgets and periods. It remains a paper-comparable replication, not an exact numerical reproduction: original stock IDs/seeds and classifier validation are unspecified.</b></p>
+<p>Current classifier training budget: 60,000; published budget: 60,000. Current generator seeds: 1; classifier seeds: 10. The paper reports ten classifier repeats; current standard deviations may also span generator seeds.</p>
+<p>Table 1: lower JS distance is better. Table 2 differences are percentage points. Table 3 rows are actual classes and columns are predicted classes. All nine cells are retained. No significance test against rounded published aggregates is claimed.</p>
+<!-- run-methods:start -->
+
+<h3 id="run-methods">What each run tested</h3>
+<p>The generator learns next-day price changes from 252-day histories. We select its checkpoint using validation likelihood, then generate multiple paths from the same starting points. Within our comparisons, the variants share those starting points and random shocks. We check expert usage, Fibonacci events, returns, volatility and drawdown against observed prices.</p>
+<p>Downstream testing trains a separate classifier to predict which trend band the price will cross next. Each local run compares 0%, 25%, 50%, 75% and 100% synthetic training data on real test examples. At 0%, all generators share the real-only control. Differences between a variant and its control within the same run give the most direct comparison.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Run</th><th scope="col">Status</th><th scope="col">How it was tested</th></tr></thead><tbody><tr><td>Published paper</td><td>Reference</td><td>50 generator stocks, 500 real test stocks, 60,000 training examples per classifier and ten classifier repeats. The paper reports 100-step trajectory statistics and results for its original MoE and baselines.</td></tr><tr><td>Earlier paper-comparable run</td><td>Complete</td><td>Matched the paper&#x27;s main sample budgets and 100-step horizon. Compared the original MoE, adaptive entropy, temperature scheduling, regional variance, mutual information, MLP and PatchTST. Used one generator seed and ten classifier seeds.</td></tr><tr><td>Two-stock integration run</td><td>Complete</td><td>Checked that the four new gate-input variants could fit, generate trajectories and train a classifier. Used two stocks, 300 training examples per classifier, one generator seed and two classifier seeds. The small test gives exploratory results.</td></tr><tr><td>New paper-scale gate-input run</td><td>In progress</td><td>Uses the same stock cohorts and budgets as the earlier paper-comparable run. Reruns the original MoE and plain regional variance as controls, then changes what the gate reads across four variants.</td></tr><tr><td>Earlier 50-stock chronological run</td><td>Complete</td><td>Separate study with 21,000 examples per classifier and 100-, 252- and 504-step forecasts. Used three generator seeds and ten classifier seeds, with later dates held out for testing.</td></tr></tbody></table></div>
+
+<!-- run-methods:end -->
+
+<h3>Fully synthetic classification in the earlier paper-scale run</h3>
+<div class="scroll"><table><thead><tr><th scope="col">Comparator</th><th scope="col">Mean real-test accuracy</th><th scope="col">Regional variance minus comparator (pp)</th></tr></thead><tbody><tr><td>Original MoE</td><td>61.63%</td><td>+0.12</td></tr>
+<tr><td>Adaptive entropy</td><td>61.73%</td><td>+0.02</td></tr>
+<tr><td>Temperature scheduling</td><td>61.72%</td><td>+0.03</td></tr>
+<tr><td>Mutual information</td><td>61.67%</td><td>+0.08</td></tr>
+<tr><td>PatchTST generator</td><td>61.69%</td><td>+0.06</td></tr>
+<tr><td>MLP generator</td><td>61.58%</td><td>+0.16</td></tr>
+<tr><td>Published original MoE</td><td>61.83%</td><td>-0.08</td></tr>
+<tr><td>Local real-only training</td><td>61.94%</td><td>-0.19</td></tr></tbody></table></div>
+<h3>Table 1. Fibonacci event distributions</h3><div class='scroll'>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>event</th>
+      <th>paper</th>
+      <th>ours_mean</th>
+      <th>ours_std</th>
+      <th>ours_minus_paper</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>baseline</td>
+      <td>Bounce</td>
+      <td>0.0400</td>
+      <td>0.0411</td>
+      <td>NaN</td>
+      <td>0.0011</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>Break</td>
+      <td>0.1300</td>
+      <td>0.0874</td>
+      <td>NaN</td>
+      <td>-0.0426</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>Hover</td>
+      <td>0.1100</td>
+      <td>0.0720</td>
+      <td>NaN</td>
+      <td>-0.0380</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>Bounce</td>
+      <td>0.1100</td>
+      <td>0.0437</td>
+      <td>NaN</td>
+      <td>-0.0663</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>Break</td>
+      <td>0.1900</td>
+      <td>0.0830</td>
+      <td>NaN</td>
+      <td>-0.1070</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>Hover</td>
+      <td>0.1800</td>
+      <td>0.0283</td>
+      <td>NaN</td>
+      <td>-0.1517</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>Bounce</td>
+      <td>0.3000</td>
+      <td>0.3076</td>
+      <td>NaN</td>
+      <td>0.0076</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>Break</td>
+      <td>0.4200</td>
+      <td>0.3628</td>
+      <td>NaN</td>
+      <td>-0.0572</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>Hover</td>
+      <td>0.4200</td>
+      <td>0.3776</td>
+      <td>NaN</td>
+      <td>-0.0424</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3>Table 2. Classification accuracy</h3><div class='scroll'>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>synthetic_share</th>
+      <th>paper_train</th>
+      <th>paper_test</th>
+      <th>ours_train</th>
+      <th>ours_test</th>
+      <th>test_difference_pp</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>real_only</td>
+      <td>0.0000</td>
+      <td>62.78 +/- 0.14</td>
+      <td>61.88 +/- 0.25</td>
+      <td>62.85 +/- 0.24</td>
+      <td>61.94 +/- 0.17</td>
+      <td>0.0619</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.2500</td>
+      <td>62.23 +/- 0.20</td>
+      <td>61.87 +/- 0.33</td>
+      <td>62.54 +/- 0.24</td>
+      <td>61.87 +/- 0.13</td>
+      <td>0.0002</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.5000</td>
+      <td>62.12 +/- 0.21</td>
+      <td>61.85 +/- 0.29</td>
+      <td>62.25 +/- 0.17</td>
+      <td>61.80 +/- 0.12</td>
+      <td>-0.0492</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.7500</td>
+      <td>61.97 +/- 0.15</td>
+      <td>61.86 +/- 0.32</td>
+      <td>61.99 +/- 0.18</td>
+      <td>61.74 +/- 0.14</td>
+      <td>-0.1184</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>1.0000</td>
+      <td>61.70 +/- 0.09</td>
+      <td>61.83 +/- 0.18</td>
+      <td>61.69 +/- 0.10</td>
+      <td>61.63 +/- 0.13</td>
+      <td>-0.2020</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>1.0000</td>
+      <td>60.34 +/- 0.07</td>
+      <td>61.54 +/- 0.24</td>
+      <td>60.02 +/- 0.22</td>
+      <td>61.58 +/- 0.19</td>
+      <td>0.0443</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>1.0000</td>
+      <td>61.62 +/- 0.13</td>
+      <td>61.70 +/- 0.28</td>
+      <td>61.92 +/- 0.17</td>
+      <td>61.69 +/- 0.13</td>
+      <td>-0.0119</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3>Table 3. Confusion matrices</h3><div class='scroll'>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>synthetic_share</th>
+      <th>actual</th>
+      <th>paper_DnTouch</th>
+      <th>ours_DnTouch</th>
+      <th>paper_NoTouch</th>
+      <th>ours_NoTouch</th>
+      <th>paper_UpTouch</th>
+      <th>ours_UpTouch</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>real_only</td>
+      <td>0.0000</td>
+      <td>DnTouch</td>
+      <td>67.30 +/- 3.90</td>
+      <td>68.27 +/- 1.47</td>
+      <td>22.70 +/- 3.70</td>
+      <td>21.92 +/- 1.05</td>
+      <td>10.00 +/- 1.20</td>
+      <td>9.81 +/- 0.99</td>
+    </tr>
+    <tr>
+      <td>real_only</td>
+      <td>0.0000</td>
+      <td>NoTouch</td>
+      <td>25.80 +/- 3.90</td>
+      <td>26.38 +/- 1.64</td>
+      <td>48.10 +/- 3.90</td>
+      <td>48.43 +/- 1.73</td>
+      <td>26.10 +/- 2.30</td>
+      <td>25.19 +/- 2.16</td>
+    </tr>
+    <tr>
+      <td>real_only</td>
+      <td>0.0000</td>
+      <td>UpTouch</td>
+      <td>8.80 +/- 1.70</td>
+      <td>9.00 +/- 0.64</td>
+      <td>21.00 +/- 2.10</td>
+      <td>21.87 +/- 1.76</td>
+      <td>70.20 +/- 2.30</td>
+      <td>69.13 +/- 2.05</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.2500</td>
+      <td>DnTouch</td>
+      <td>67.80 +/- 3.10</td>
+      <td>67.72 +/- 2.13</td>
+      <td>22.10 +/- 4.00</td>
+      <td>22.00 +/- 1.72</td>
+      <td>10.10 +/- 1.90</td>
+      <td>10.28 +/- 0.87</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.2500</td>
+      <td>NoTouch</td>
+      <td>26.10 +/- 3.20</td>
+      <td>26.00 +/- 2.14</td>
+      <td>47.40 +/- 6.00</td>
+      <td>47.83 +/- 1.80</td>
+      <td>26.50 +/- 4.40</td>
+      <td>26.17 +/- 1.97</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.2500</td>
+      <td>UpTouch</td>
+      <td>8.90 +/- 1.20</td>
+      <td>8.87 +/- 0.92</td>
+      <td>20.70 +/- 4.10</td>
+      <td>21.07 +/- 1.38</td>
+      <td>70.40 +/- 4.00</td>
+      <td>70.06 +/- 1.90</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.5000</td>
+      <td>DnTouch</td>
+      <td>70.90 +/- 2.20</td>
+      <td>68.03 +/- 1.65</td>
+      <td>19.00 +/- 2.70</td>
+      <td>22.05 +/- 1.77</td>
+      <td>10.10 +/- 1.50</td>
+      <td>9.93 +/- 0.86</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.5000</td>
+      <td>NoTouch</td>
+      <td>29.40 +/- 2.50</td>
+      <td>26.41 +/- 1.74</td>
+      <td>44.20 +/- 4.70</td>
+      <td>47.50 +/- 2.56</td>
+      <td>26.50 +/- 3.60</td>
+      <td>26.09 +/- 2.06</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.5000</td>
+      <td>UpTouch</td>
+      <td>10.00 +/- 1.00</td>
+      <td>8.95 +/- 0.74</td>
+      <td>19.50 +/- 3.40</td>
+      <td>21.17 +/- 1.88</td>
+      <td>70.50 +/- 3.30</td>
+      <td>69.88 +/- 1.96</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.7500</td>
+      <td>DnTouch</td>
+      <td>69.70 +/- 3.30</td>
+      <td>68.24 +/- 1.88</td>
+      <td>19.40 +/- 3.90</td>
+      <td>22.07 +/- 1.81</td>
+      <td>10.90 +/- 1.30</td>
+      <td>9.69 +/- 1.04</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.7500</td>
+      <td>NoTouch</td>
+      <td>28.00 +/- 3.30</td>
+      <td>26.67 +/- 1.88</td>
+      <td>43.40 +/- 5.60</td>
+      <td>47.62 +/- 2.63</td>
+      <td>28.50 +/- 3.20</td>
+      <td>25.71 +/- 2.11</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>0.7500</td>
+      <td>UpTouch</td>
+      <td>9.60 +/- 1.30</td>
+      <td>9.03 +/- 0.78</td>
+      <td>18.00 +/- 3.30</td>
+      <td>21.60 +/- 2.07</td>
+      <td>72.50 +/- 2.70</td>
+      <td>69.36 +/- 2.11</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>1.0000</td>
+      <td>DnTouch</td>
+      <td>70.60 +/- 2.70</td>
+      <td>67.79 +/- 1.80</td>
+      <td>18.70 +/- 2.60</td>
+      <td>21.66 +/- 2.08</td>
+      <td>10.70 +/- 0.80</td>
+      <td>10.56 +/- 0.72</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>1.0000</td>
+      <td>NoTouch</td>
+      <td>29.00 +/- 2.90</td>
+      <td>26.49 +/- 1.88</td>
+      <td>43.20 +/- 3.30</td>
+      <td>45.62 +/- 2.61</td>
+      <td>27.80 +/- 1.90</td>
+      <td>27.88 +/- 1.86</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>1.0000</td>
+      <td>UpTouch</td>
+      <td>9.80 +/- 1.00</td>
+      <td>8.73 +/- 0.81</td>
+      <td>18.60 +/- 1.80</td>
+      <td>19.80 +/- 1.96</td>
+      <td>71.60 +/- 1.60</td>
+      <td>71.47 +/- 1.75</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>1.0000</td>
+      <td>DnTouch</td>
+      <td>69.80 +/- 2.30</td>
+      <td>65.91 +/- 1.85</td>
+      <td>19.00 +/- 2.10</td>
+      <td>23.52 +/- 1.90</td>
+      <td>11.30 +/- 1.10</td>
+      <td>10.57 +/- 1.39</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>1.0000</td>
+      <td>NoTouch</td>
+      <td>28.40 +/- 2.60</td>
+      <td>24.38 +/- 1.77</td>
+      <td>41.90 +/- 3.10</td>
+      <td>47.64 +/- 2.77</td>
+      <td>29.70 +/- 2.60</td>
+      <td>27.98 +/- 2.78</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>1.0000</td>
+      <td>UpTouch</td>
+      <td>9.50 +/- 1.10</td>
+      <td>8.18 +/- 0.76</td>
+      <td>17.30 +/- 2.20</td>
+      <td>20.62 +/- 2.61</td>
+      <td>73.20 +/- 2.40</td>
+      <td>71.20 +/- 2.73</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>1.0000</td>
+      <td>DnTouch</td>
+      <td>68.70 +/- 3.60</td>
+      <td>67.37 +/- 2.00</td>
+      <td>20.40 +/- 2.90</td>
+      <td>22.15 +/- 2.08</td>
+      <td>10.90 +/- 1.40</td>
+      <td>10.48 +/- 0.80</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>1.0000</td>
+      <td>NoTouch</td>
+      <td>27.30 +/- 3.90</td>
+      <td>25.92 +/- 2.08</td>
+      <td>43.50 +/- 3.80</td>
+      <td>46.00 +/- 2.85</td>
+      <td>29.20 +/- 3.20</td>
+      <td>28.08 +/- 1.88</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>1.0000</td>
+      <td>UpTouch</td>
+      <td>9.40 +/- 1.80</td>
+      <td>8.53 +/- 0.75</td>
+      <td>17.70 +/- 2.30</td>
+      <td>19.78 +/- 1.85</td>
+      <td>72.90 +/- 2.90</td>
+      <td>71.70 +/- 1.73</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3>Financial statistics</h3><div class='scroll'>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>variant</th>
+      <th>metric</th>
+      <th>stocks</th>
+      <th>real_percent</th>
+      <th>synthetic_percent</th>
+      <th>absolute_mean_gap_pp</th>
+      <th>paper_same_method_gap_pp</th>
+      <th>paper_original_moe_gap_pp</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MLP</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>24.4735</td>
+      <td>8.0976</td>
+      <td>9.4090</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.2937</td>
+      <td>0.2189</td>
+      <td>0.1260</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>MLP</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>3.5136</td>
+      <td>1.6084</td>
+      <td>1.3550</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>18.3597</td>
+      <td>1.9838</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.1425</td>
+      <td>0.0677</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>PatchTST</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>2.3283</td>
+      <td>0.4231</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>9.5254</td>
+      <td>6.8505</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>-0.0107</td>
+      <td>0.0855</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>Vasicek</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>0.7108</td>
+      <td>1.1944</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>20.5600</td>
+      <td>4.1841</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.1642</td>
+      <td>0.0894</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>3.1784</td>
+      <td>1.2732</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>21.7520</td>
+      <td>5.3761</td>
+      <td>4.0970</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.1046</td>
+      <td>0.0298</td>
+      <td>0.0040</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>baseline</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>2.6960</td>
+      <td>0.7908</td>
+      <td>0.2410</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>23.1940</td>
+      <td>6.8180</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.0719</td>
+      <td>0.0029</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>2.8125</td>
+      <td>0.9073</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>21.9745</td>
+      <td>5.5985</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.0410</td>
+      <td>0.0338</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>2.5308</td>
+      <td>0.6256</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>maximum_drawdown</td>
+      <td>50</td>
+      <td>16.3760</td>
+      <td>19.8727</td>
+      <td>3.4967</td>
+      <td>NaN</td>
+      <td>4.0970</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>mean_return</td>
+      <td>50</td>
+      <td>0.0748</td>
+      <td>0.1327</td>
+      <td>0.0579</td>
+      <td>NaN</td>
+      <td>0.0040</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>return_volatility</td>
+      <td>50</td>
+      <td>1.9052</td>
+      <td>2.5695</td>
+      <td>0.6643</td>
+      <td>NaN</td>
+      <td>0.2410</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3>Earlier gate regularizers</h3>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>variant</th>
+      <th>synthetic_share</th>
+      <th>train_accuracy_mean</th>
+      <th>train_accuracy_std</th>
+      <th>train_accuracy_count</th>
+      <th>accuracy_mean</th>
+      <th>accuracy_std</th>
+      <th>accuracy_count</th>
+      <th>balanced_accuracy_mean</th>
+      <th>balanced_accuracy_std</th>
+      <th>balanced_accuracy_count</th>
+      <th>macro_f1_mean</th>
+      <th>macro_f1_std</th>
+      <th>macro_f1_count</th>
+      <th>paper_original_moe_accuracy</th>
+      <th>vs_paper_original_moe_pp</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>0.25</td>
+      <td>62.514167</td>
+      <td>0.192142</td>
+      <td>10</td>
+      <td>61.843008</td>
+      <td>0.115237</td>
+      <td>10</td>
+      <td>61.843008</td>
+      <td>0.115237</td>
+      <td>10</td>
+      <td>61.620263</td>
+      <td>0.227358</td>
+      <td>10</td>
+      <td>61.87</td>
+      <td>-0.026992</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>0.50</td>
+      <td>62.180333</td>
+      <td>0.168198</td>
+      <td>10</td>
+      <td>61.859700</td>
+      <td>0.086734</td>
+      <td>10</td>
+      <td>61.859700</td>
+      <td>0.086734</td>
+      <td>10</td>
+      <td>61.557391</td>
+      <td>0.229122</td>
+      <td>10</td>
+      <td>61.85</td>
+      <td>0.009700</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>0.75</td>
+      <td>61.948333</td>
+      <td>0.246863</td>
+      <td>10</td>
+      <td>61.817131</td>
+      <td>0.094380</td>
+      <td>10</td>
+      <td>61.817131</td>
+      <td>0.094380</td>
+      <td>10</td>
+      <td>61.476102</td>
+      <td>0.215664</td>
+      <td>10</td>
+      <td>61.86</td>
+      <td>-0.042869</td>
+    </tr>
+    <tr>
+      <td>adaptive_entropy</td>
+      <td>1.00</td>
+      <td>61.729667</td>
+      <td>0.285409</td>
+      <td>10</td>
+      <td>61.730726</td>
+      <td>0.147099</td>
+      <td>10</td>
+      <td>61.730726</td>
+      <td>0.147099</td>
+      <td>10</td>
+      <td>61.252415</td>
+      <td>0.268208</td>
+      <td>10</td>
+      <td>61.83</td>
+      <td>-0.099274</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>0.25</td>
+      <td>62.551167</td>
+      <td>0.184739</td>
+      <td>10</td>
+      <td>61.864673</td>
+      <td>0.103764</td>
+      <td>10</td>
+      <td>61.864673</td>
+      <td>0.103764</td>
+      <td>10</td>
+      <td>61.551098</td>
+      <td>0.329660</td>
+      <td>10</td>
+      <td>61.87</td>
+      <td>-0.005327</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>0.50</td>
+      <td>62.179333</td>
+      <td>0.199267</td>
+      <td>10</td>
+      <td>61.805063</td>
+      <td>0.183071</td>
+      <td>10</td>
+      <td>61.805063</td>
+      <td>0.183071</td>
+      <td>10</td>
+      <td>61.374580</td>
+      <td>0.496234</td>
+      <td>10</td>
+      <td>61.85</td>
+      <td>-0.044937</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>0.75</td>
+      <td>61.941667</td>
+      <td>0.180077</td>
+      <td>10</td>
+      <td>61.764268</td>
+      <td>0.148062</td>
+      <td>10</td>
+      <td>61.764268</td>
+      <td>0.148062</td>
+      <td>10</td>
+      <td>61.413652</td>
+      <td>0.298025</td>
+      <td>10</td>
+      <td>61.86</td>
+      <td>-0.095732</td>
+    </tr>
+    <tr>
+      <td>mutual_info</td>
+      <td>1.00</td>
+      <td>61.844333</td>
+      <td>0.242175</td>
+      <td>10</td>
+      <td>61.667063</td>
+      <td>0.109869</td>
+      <td>10</td>
+      <td>61.667063</td>
+      <td>0.109869</td>
+      <td>10</td>
+      <td>61.229360</td>
+      <td>0.234732</td>
+      <td>10</td>
+      <td>61.83</td>
+      <td>-0.162937</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>0.25</td>
+      <td>62.444500</td>
+      <td>0.205005</td>
+      <td>10</td>
+      <td>61.818239</td>
+      <td>0.137861</td>
+      <td>10</td>
+      <td>61.818239</td>
+      <td>0.137861</td>
+      <td>10</td>
+      <td>61.635826</td>
+      <td>0.324597</td>
+      <td>10</td>
+      <td>61.87</td>
+      <td>-0.051761</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>0.50</td>
+      <td>62.219667</td>
+      <td>0.240762</td>
+      <td>10</td>
+      <td>61.817638</td>
+      <td>0.108609</td>
+      <td>10</td>
+      <td>61.817638</td>
+      <td>0.108609</td>
+      <td>10</td>
+      <td>61.518842</td>
+      <td>0.291175</td>
+      <td>10</td>
+      <td>61.85</td>
+      <td>-0.032362</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>0.75</td>
+      <td>62.108333</td>
+      <td>0.244335</td>
+      <td>10</td>
+      <td>61.728984</td>
+      <td>0.156250</td>
+      <td>10</td>
+      <td>61.728984</td>
+      <td>0.156250</td>
+      <td>10</td>
+      <td>61.267574</td>
+      <td>0.240899</td>
+      <td>10</td>
+      <td>61.86</td>
+      <td>-0.131016</td>
+    </tr>
+    <tr>
+      <td>regional_variance</td>
+      <td>1.00</td>
+      <td>61.800333</td>
+      <td>0.350403</td>
+      <td>10</td>
+      <td>61.748653</td>
+      <td>0.106249</td>
+      <td>10</td>
+      <td>61.748653</td>
+      <td>0.106249</td>
+      <td>10</td>
+      <td>61.432373</td>
+      <td>0.161526</td>
+      <td>10</td>
+      <td>61.83</td>
+      <td>-0.081347</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>0.25</td>
+      <td>62.503667</td>
+      <td>0.223745</td>
+      <td>10</td>
+      <td>61.877659</td>
+      <td>0.139451</td>
+      <td>10</td>
+      <td>61.877659</td>
+      <td>0.139451</td>
+      <td>10</td>
+      <td>61.568870</td>
+      <td>0.294470</td>
+      <td>10</td>
+      <td>61.87</td>
+      <td>0.007659</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>0.50</td>
+      <td>62.239000</td>
+      <td>0.188680</td>
+      <td>10</td>
+      <td>61.827520</td>
+      <td>0.125739</td>
+      <td>10</td>
+      <td>61.827520</td>
+      <td>0.125739</td>
+      <td>10</td>
+      <td>61.260298</td>
+      <td>0.211150</td>
+      <td>10</td>
+      <td>61.85</td>
+      <td>-0.022480</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>0.75</td>
+      <td>61.948333</td>
+      <td>0.145751</td>
+      <td>10</td>
+      <td>61.866129</td>
+      <td>0.099336</td>
+      <td>10</td>
+      <td>61.866129</td>
+      <td>0.099336</td>
+      <td>10</td>
+      <td>61.522645</td>
+      <td>0.211569</td>
+      <td>10</td>
+      <td>61.86</td>
+      <td>0.006129</td>
+    </tr>
+    <tr>
+      <td>temperature</td>
+      <td>1.00</td>
+      <td>61.730500</td>
+      <td>0.222931</td>
+      <td>10</td>
+      <td>61.716916</td>
+      <td>0.103063</td>
+      <td>10</td>
+      <td>61.716916</td>
+      <td>0.103063</td>
+      <td>10</td>
+      <td>61.414282</td>
+      <td>0.254384</td>
+      <td>10</td>
+      <td>61.83</td>
+      <td>-0.113084</td>
+    </tr>
+  </tbody>
+</table>
+<!-- terminology:start -->
+
+<h3 id="terminology">Terminology</h3>
+<div class="scroll"><table><thead><tr><th scope="col">Term</th><th scope="col">Meaning in this report</th></tr></thead><tbody><tr><td>MoE / gate / expert utilization</td><td>A mixture of experts blends the Bounce, Break and Hover components. The gate assigns their weights. Soft utilization averages the weights, and winner share counts how often a component has the largest weight.</td></tr><tr><td>Fibonacci level</td><td>A reference price inside the recent price range. The model uses levels at 0%, 23.6%, 38.2%, 50%, 61.8%, 78.6% and 100% of that range.</td></tr><tr><td>Bounce / Break / Hover</td><td>Price reverses away from a Fibonacci zone, crosses through it and continues, or stays in the zone. These are trajectory event labels.</td></tr><tr><td>Original MoE / entropy</td><td>The gate reads the encoded price history and Fibonacci distances. Its entropy reward encourages more evenly spread weights within each window.</td></tr><tr><td>Adaptive entropy</td><td>Increases the entropy reward for underused experts to encourage their participation.</td></tr><tr><td>Temperature scheduling</td><td>Adjusts how concentrated the gate weights are during training. Higher temperature spreads the weights and lower temperature sharpens them.</td></tr><tr><td>Regional variance</td><td>Rewards gate weights that vary across price windows. It encourages different windows to use different experts.</td></tr><tr><td>Mutual information</td><td>Rewards decisive routing for individual windows together with broad expert usage across the batch.</td></tr><tr><td>Price features / volatility only</td><td>The price features describe distances to Fibonacci levels, approach, momentum, volatility and time in a zone. The volatility-only control gives the gate just two volatility features. The combined-input variant also gives it the original gate inputs.</td></tr><tr><td>DnTouch / NoTouch / UpTouch</td><td>The classifier&#x27;s three labels. In the next five trading days, the price first crosses the lower trend band, stays inside both bands, or first crosses the upper band. The trend and bands are estimated from the preceding 21 days.</td></tr><tr><td>Recall / confusion matrix</td><td>Recall is the share of real examples of a class correctly predicted. The confusion matrix gives the full split of predictions for each actual class.</td></tr><tr><td>Accuracy / macro F1</td><td>Accuracy is the share of all predictions that are correct. Macro F1 averages the F1 score over the three classes, giving each class equal weight.</td></tr><tr><td>Validation NLL</td><td>Negative log-likelihood on validation examples. Lower values mean the generator assigns higher probability to observed next-day prices.</td></tr><tr><td>Synthetic share / percentage point (pp)</td><td>Synthetic share is the fraction of classifier training samples generated by a model. A move from 61% to 62% accuracy is a gain of one percentage point.</td></tr><tr><td>Jensen-Shannon distance (JS)</td><td>Measures the difference between two distributions. In Table 1 it compares event locations across Fibonacci levels, conditional on the event type. Lower is closer.</td></tr><tr><td>Volatility / maximum drawdown</td><td>Volatility measures the variability of daily returns. Maximum drawdown is the largest peak-to-trough loss along a price path.</td></tr><tr><td>MLP / PatchTST / Vasicek</td><td>The first two are alternative neural generators in the comparison. Vasicek is a classical mean-reverting trajectory baseline.</td></tr></tbody></table></div>
+
+<!-- terminology:end -->
+
+<!-- gate-input-takeaways:start -->
+
+<h2 id="new-gate-inputs">New gate inputs</h2>
+<p>The 60,000-sample comparison is still running. The completed integration test used two stocks, 300 classifier training samples per fit, one generator seed and two classifier seeds.</p>
+<p>The strongest new variant at 100% synthetic training was Regional variance + original inputs and price features, with 55.39% accuracy on real test data, versus 54.54% for the original MoE (+0.86 percentage points). The result remains exploratory (Holm-adjusted p = 1.00).</p>
+<p>For the same variant, the 100-step mean absolute drawdown error fell from 8.10 to 4.41 percentage points. Mean return error rose from 0.09 to 0.32 points.</p>
+<h3>Integration-test accuracy at 100% synthetic training</h3>
+<div class="scroll"><table><thead><tr><th scope="col">Gate variant</th><th scope="col">Real test accuracy</th><th scope="col">Change vs. original MoE (pp)</th></tr></thead><tbody><tr><td>Original MoE</td><td>54.54%</td><td>+0.00</td></tr><tr><td>Regional variance</td><td>54.54%</td><td>+0.00</td></tr><tr><td>Original entropy + price features only</td><td>54.43%</td><td>-0.11</td></tr><tr><td>Regional variance + price features only</td><td>54.39%</td><td>-0.15</td></tr><tr><td>Regional variance + volatility only</td><td>54.91%</td><td>+0.37</td></tr><tr><td>Regional variance + original inputs and price features</td><td>55.39%</td><td>+0.86</td></tr></tbody></table></div>
+
+
+
+
+<!-- gate-input-takeaways:end -->
+
+<!-- gate-input-all-shares:start -->
+
+<h3 id="gate-input-all-shares">Results at every synthetic training share</h3>
+<p>Each column uses the indicated fraction of synthetic classifier training data. At 0%, every generator shares the real-only control. A dash identifies a shared control or an unreported setting.</p>
+<p>The new 60,000-sample run is still in progress. The two-stock integration run used 300 training samples per classifier. Published values are included as context. The report will add paper-scale results and differences after the new run completes.</p>
+<h4>Mean accuracy on real test data</h4>
+<div class="scroll"><table><thead><tr><th scope="col">Method</th><th scope="col">0%</th><th scope="col">25%</th><th scope="col">50%</th><th scope="col">75%</th><th scope="col">100%</th></tr></thead><tbody><tr><td>Two-stock integration run | Real only</td><td>53.27%</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td>Original MoE</td><td>—</td><td>52.75%</td><td>54.28%</td><td>53.91%</td><td>54.54%</td></tr><tr><td>Regional variance</td><td>—</td><td>53.91%</td><td>54.39%</td><td>54.39%</td><td>54.54%</td></tr><tr><td>Original entropy + price features only</td><td>—</td><td>53.16%</td><td>54.58%</td><td>54.80%</td><td>54.43%</td></tr><tr><td>Regional variance + price features only</td><td>—</td><td>53.76%</td><td>54.61%</td><td>53.61%</td><td>54.39%</td></tr><tr><td>Regional variance + volatility only</td><td>—</td><td>53.91%</td><td>54.87%</td><td>55.95%</td><td>54.91%</td></tr><tr><td>Regional variance + original inputs and price features</td><td>—</td><td>52.64%</td><td>55.36%</td><td>55.65%</td><td>55.39%</td></tr><tr><td>Published paper | Real only</td><td>61.88%</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td>Published paper | Original MoE</td><td>—</td><td>61.87%</td><td>61.85%</td><td>61.86%</td><td>61.83%</td></tr><tr><td>Published paper | MLP</td><td>—</td><td>—</td><td>—</td><td>—</td><td>61.54%</td></tr><tr><td>Published paper | PatchTST</td><td>—</td><td>—</td><td>—</td><td>—</td><td>61.70%</td></tr></tbody></table></div>
+<h4>Change vs. the original MoE in the two-stock integration run (percentage points)</h4>
+<div class="scroll"><table><thead><tr><th scope="col">Method</th><th scope="col">0%</th><th scope="col">25%</th><th scope="col">50%</th><th scope="col">75%</th><th scope="col">100%</th></tr></thead><tbody><tr><td>Regional variance</td><td>—</td><td>+1.15</td><td>+0.11</td><td>+0.48</td><td>0.00</td></tr><tr><td>Original entropy + price features only</td><td>—</td><td>+0.41</td><td>+0.30</td><td>+0.89</td><td>-0.11</td></tr><tr><td>Regional variance + price features only</td><td>—</td><td>+1.00</td><td>+0.33</td><td>-0.30</td><td>-0.15</td></tr><tr><td>Regional variance + volatility only</td><td>—</td><td>+1.15</td><td>+0.60</td><td>+2.05</td><td>+0.37</td></tr><tr><td>Regional variance + original inputs and price features</td><td>—</td><td>-0.11</td><td>+1.08</td><td>+1.75</td><td>+0.86</td></tr></tbody></table></div>
+
+<!-- gate-input-all-shares:end -->
+
+<!-- experiment5-visuals:start -->
+
+<h2 id="experiment5-visuals">Experiment 5 visuals</h2>
+<p>Follow the evaluation from expert routing and trajectory fidelity to accuracy on real test data. The figures label the two cohorts separately.</p>
+
+<figure style="margin:22px 0 34px"><h3>Does the synthetic data help the classifier?</h3><img src="figures/classification_accuracy.png" alt="Does the synthetic data help the classifier?" loading="lazy" style="display:block;width:100%;max-width:1120px;height:auto"><figcaption>Mean accuracy at each synthetic training share. The 0% point is the shared real-only control. Each panel has its own accuracy scale. The published results are overlaid on the paper-scale panels.</figcaption></figure>
+
+<figure style="margin:22px 0 34px"><h3>Do the simulated paths interact with Fibonacci levels like real prices?</h3><img src="figures/fibonacci_event_distance.png" alt="Do the simulated paths interact with Fibonacci levels like real prices?" loading="lazy" style="display:block;width:100%;max-width:1120px;height:auto"><figcaption>100-step Jensen–Shannon distance across the seven event locations, conditional on event type. Lower is closer. A dash means the distance was undefined because a sample had no events of that type. Event frequency is a separate measurement.</figcaption></figure>
+
+<figure style="margin:22px 0 34px"><h3>How often do Bounce, Break and Hover occur?</h3><img src="figures/fibonacci_event_frequency.png" alt="How often do Bounce, Break and Hover occur?" loading="lazy" style="display:block;width:100%;max-width:1120px;height:auto"><figcaption>Stock-averaged events per 100 trading days. Each line connects the observed and simulated frequency for one variant. This complements the event-location distances above.</figcaption></figure>
+
+<figure style="margin:22px 0 34px"><h3>How close are the generated return, volatility and drawdown statistics?</h3><img src="figures/financial_fidelity.png" alt="How close are the generated return, volatility and drawdown statistics?" loading="lazy" style="display:block;width:100%;max-width:1120px;height:auto"><figcaption>Absolute gap between the real and synthetic cross-stock means at 100 steps. Smaller values are closer. Each panel uses its own percentage-point scale. Published reference points are for the original MoE. The takeaways for the two-stock run use mean absolute errors across forecast origins, a different measure.</figcaption></figure>
+
+<figure style="margin:22px 0 34px"><h3>Do real and synthetic paths use the experts similarly?</h3><img src="figures/expert_utilization.png" alt="Do real and synthetic paths use the experts similarly?" loading="lazy" style="display:block;width:100%;max-width:1120px;height:auto"><figcaption>Mean soft gate weights on real and synthetic trajectory windows at 100 steps. Different weights show a change in routing. Event distances and classification show how that change carried through to the generated data.</figcaption></figure>
+
+<!-- experiment5-visuals:end -->
+
+</body></html>

@@ -263,7 +263,8 @@ def test_bundled_checkpoint_still_loads():
     validate_probabilities(p)
 
 
-def test_offline_report_from_checkpoint_with_missing_events(tmp_path, monkeypatch):
+@pytest.mark.parametrize("all_stocks", [False, True])
+def test_offline_report_from_checkpoint_with_missing_events(tmp_path, monkeypatch, all_stocks):
     from experiments.neural_SDE.gating_diagnostics import analysis
     runner = CaptureRunner()
     runner.dset_cfg = {"lookback_window": 252}
@@ -275,14 +276,17 @@ def test_offline_report_from_checkpoint_with_missing_events(tmp_path, monkeypatc
     prices = pd.DataFrame(dict(IssueId="00000001", Date=dates,
                                ClAdjLoc=100 + np.arange(len(dates)) * .01))
     source = tmp_path / "prices.txt"
-    prices.to_csv(source, sep="\t", index=False)
+    prices.to_csv(source, sep="," if all_stocks else "\t", index=False)
     root = tmp_path / "analysis"
-    report = analysis.analyze_checkpoint(path, root, issue_ids=["00000001"], data_path=source)
+    report = analysis.analyze_checkpoint(path, root, issue_ids=None if all_stocks else ["00000001"],
+                                         data_path=source, all_stocks=all_stocks)
     assert len(list(root.glob("??_gating.png"))) == 8
     html = report.read_text(encoding="utf-8")
     assert html.count("data:image/png;base64,") == 8
     assert "cannot reconstruct" in html
     manifest = json.loads((root / "manifest.json").read_text())
+    assert manifest["evaluation_scope"] == ("all_input_stocks" if all_stocks else "selected_stocks")
+    assert manifest["issue_ids"] == ["00000001"]
     assert not manifest["training_history"] and manifest["evaluation_counts"]["events"] == 0
     samples = pd.read_csv(root / "real_gates.csv", dtype={"issue_id": str})
     arrays = np.load(root / "real_windows.npz")

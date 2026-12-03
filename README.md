@@ -35,6 +35,23 @@ pip install -e .
 
 ## Neural SDE Workflow
 
+For the complete input-to-classification study, see
+[`end_to_end/README.md`](experiments/neural_SDE/end_to_end/README.md).
+It runs the existing generators and classifier with shared chronological cohorts,
+saves synthetic training data, and produces paper-style Tables 1-3, gate diagnostics,
+financial statistics, paired tests, and a compact `index.html` dashboard. CSV measurements
+are consolidated into one `measurements.zip` archive after successful report generation.
+
+For the PDF's published budgets (50 generator stocks, 500 downstream test stocks,
+60k classifier training samples), use `--profile paper`. Use `--profile all` to
+include every eligible security in the input price file. Both support `--preflight`
+to check data/class capacity before any training; see the experiment guide for
+the documented classifier-validation assumption and the exact comparison commands.
+
+```bash
+python -m experiments.neural_SDE.run_end_to_end --smoke --output-dir workspace/neural_SDE/end_to_end/smoke
+```
+
 The Neural SDE pipeline lives in `experiments/neural_SDE/` and has four stages:
 
 1. Train a Neural SDE checkpoint.
