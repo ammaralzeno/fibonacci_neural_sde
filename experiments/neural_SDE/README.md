@@ -33,4 +33,6 @@ To add a feature set, write a function `(x_hist, **options) -> (B, G)` and regis
 
 Benchmark variants use the same dotted overrides as the regularisers, for example `{"model_cfg.gate_inputs": "features"}`. See the "Gate-input variants" cell in `gate_collapse_benchmark.ipynb`.
 
+The [Experiment 5 runner](end_to_end/README.md#gate-input-benchmark) uses these variants from generation through real-test classification.
+
 Exp 2 (`analyze_gating`) writes the `price_v1` features as `gate_*` columns in `real_gates.csv` for every checkpoint, so you can probe whether they predict Fibonacci events.

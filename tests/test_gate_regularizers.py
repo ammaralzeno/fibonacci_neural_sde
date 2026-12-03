@@ -1,59 +1,38 @@
-import unittest
+"""Exercise the current reward API and distinguish utilization from specialization."""
+import math
+
+import pytest
 import torch
-from amgm.models.neural_SDE.gate_regularizers import (
-    entropy_regularization,
-    adaptive_entropy_regularization,
-    regional_variance_regularization,
-    mutual_information_regularization
-)
 
-class TestGateRegularizers(unittest.TestCase):
-    def setUp(self):
-        # Batch size 10, 2 experts. All samples go to Expert 0.
-        self.collapsed_pi = torch.zeros((10, 2))
-        self.collapsed_pi[:, 0] = 1.0
+from amgm.models.neural_SDE.gate_regularizers import gate_reward, balance_loss
 
-        # Batch size 10, 2 experts. Perfectly balanced (0.5 for all).
-        self.balanced_pi = torch.ones((10, 2)) * 0.5
 
-        # Batch size 10, 2 experts. First 5 go to Expert 0, last 5 go to Expert 1.
-        self.specialized_pi = torch.zeros((10, 2))
-        self.specialized_pi[:5, 0] = 1.0
-        self.specialized_pi[5:, 1] = 1.0
+@pytest.mark.parametrize("mode,expected", [
+    ("entropy", [0, math.log(2), 0]),
+    ("adaptive_entropy", [0, math.log(2), 0]),
+    ("regional_variance", [0, 0, .25]),
+    ("mutual_info", [0, 0, math.log(2)]),
+])
+def test_uniform_mixing_and_balanced_specialization_are_different(mode, expected):
+    collapsed = torch.tensor([[1., 0.]] * 10)
+    uniform = torch.full((10, 2), .5)
+    specialized = torch.tensor([[1., 0.]] * 5 + [[0., 1.]] * 5)
+    for probabilities, value in zip([collapsed, uniform, specialized], expected):
+        assert gate_reward(mode, probabilities, 1.).item() == pytest.approx(value, abs=1e-6)
+    assert balance_loss(collapsed).item() == .5
+    assert balance_loss(uniform).item() == balance_loss(specialized).item() == 0
 
-    def test_entropy_regularization(self):
-        loss_c = entropy_regularization(self.collapsed_pi)
-        self.assertTrue(torch.isclose(loss_c, torch.tensor(0.0), atol=1e-5))
 
-        loss_b = entropy_regularization(self.balanced_pi)
-        self.assertTrue(torch.isclose(loss_b, torch.tensor(0.693147), atol=1e-4))
+@pytest.mark.parametrize("mode", ["entropy", "adaptive_entropy", "regional_variance", "mutual_info"])
+def test_rewards_have_finite_gradients_and_respect_strength(mode):
+    logits = torch.tensor([[1., -2., .1], [-1., 2., .3]], requires_grad=True)
+    pi = logits.softmax(-1)
+    reward = gate_reward(mode, pi, .7)
+    assert torch.isclose(reward, 7 * gate_reward(mode, pi, .1))
+    reward.backward()
+    assert torch.isfinite(logits.grad).all()
 
-    def test_adaptive_entropy_regularization(self):
-        loss_c = adaptive_entropy_regularization(self.collapsed_pi, clip=0.1)
-        self.assertTrue(torch.isclose(loss_c, torch.tensor(0.1), atol=1e-5))
 
-        loss_b = adaptive_entropy_regularization(self.balanced_pi, clip=0.1)
-        self.assertTrue(torch.isclose(loss_b, torch.tensor(0.0), atol=1e-5))
-
-        loss_s = adaptive_entropy_regularization(self.specialized_pi, clip=0.1)
-        self.assertTrue(torch.isclose(loss_s, torch.tensor(0.0), atol=1e-5))
-
-    def test_regional_variance_regularization(self):
-        loss_c = regional_variance_regularization(self.collapsed_pi, num_regions=2)
-        self.assertTrue(torch.isclose(loss_c, torch.tensor(0.0), atol=1e-5))
-
-        loss_b = regional_variance_regularization(self.balanced_pi, num_regions=2)
-        self.assertTrue(torch.isclose(loss_b, torch.tensor(0.693147), atol=1e-4))
-
-    def test_mutual_information_regularization(self):
-        loss_c = mutual_information_regularization(self.collapsed_pi)
-        self.assertTrue(torch.isclose(loss_c, torch.tensor(0.0), atol=1e-5))
-        
-        loss_b = mutual_information_regularization(self.balanced_pi)
-        self.assertTrue(torch.isclose(loss_b, torch.tensor(0.0), atol=1e-5))
-        
-        loss_s = mutual_information_regularization(self.specialized_pi)
-        self.assertTrue(torch.isclose(loss_s, torch.tensor(0.693147), atol=1e-4))
-
-if __name__ == '__main__':
-    unittest.main()
+def test_unknown_regularizer_rejected():
+    with pytest.raises(ValueError, match="Unknown gate_reg_mode"):
+        gate_reward("missing", torch.full((2, 3), 1/3), .1)
