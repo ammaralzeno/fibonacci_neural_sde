@@ -200,3 +200,5 @@ Data/**/cache.pkl
 # Gating diagnostic outputs are generated locally.
 /Results/gating_diagnostics/
 /Results/experiment_4_temporal_gating/
+gating_diagnostics_benchmark/
+cache.pkl
