@@ -3,6 +3,7 @@ import torch
 import torch.nn.functional as F
 
 from amgm.models.mlp import ExpertHead, GateHead
+from amgm.models.neural_SDE.gate_features import GATE_INPUT_MODES, compute_gate_features, get_gate_feature_set
 
 
 class NeuralSDEMoEMultiAsset(nn.Module):
@@ -21,8 +22,15 @@ class NeuralSDEMoEMultiAsset(nn.Module):
         pi:         (batch, n_assets, 3)
     """
 
-    def __init__(self, lookback_window, n_assets, num_features=7, hidden_sizes=(64, 32), gate_temperature=1.0, corr_init=None, use_context=True, learn_corr=True):
+    def __init__(self, lookback_window, n_assets, num_features=7, hidden_sizes=(64, 32), gate_temperature=1.0, corr_init=None, use_context=True, learn_corr=True,
+                 gate_inputs="h", gate_feature_set="price_v1", gate_feature_options=None):
         super().__init__()
+        if gate_inputs not in GATE_INPUT_MODES:
+            raise ValueError(f"Unknown gate_inputs={gate_inputs!r}; choose from {GATE_INPUT_MODES}")
+        self.gate_inputs = gate_inputs
+        self.gate_feature_set = gate_feature_set
+        self.gate_feature_options = dict(gate_feature_options or {})
+        n_gate_features = len(get_gate_feature_set(gate_feature_set).names) if gate_inputs != "h" else 0
         self.gate_temperature = gate_temperature
 
         self.lookback_window = lookback_window
@@ -43,7 +51,8 @@ class NeuralSDEMoEMultiAsset(nn.Module):
         h_dim = 2 * hidden_sizes[-1] + num_features
 
         # 1. Gating Network, shared across assets (outputs 3 logits per asset)
-        self.gate_head = GateHead(h_dim, hidden_dim=64, num_experts=3)
+        gate_in_dim = {"h": h_dim, "features": 0, "h+features": h_dim}[gate_inputs] + n_gate_features
+        self.gate_head = GateHead(gate_in_dim, hidden_dim=64, num_experts=3)
 
         # 2. Expert Heads for Drift Magnitude, shared across assets
         self.mu_bounce_head = ExpertHead(h_dim, hidden_dim=32, out_dim=1)
@@ -127,7 +136,12 @@ class NeuralSDEMoEMultiAsset(nn.Module):
         h = torch.cat([Z, f_t, context], dim=-1).reshape(batch * n_assets, -1)  # (batch * n_assets, h_dim)
 
         # 4. Pass concatenated vector 'h' to gating head and expert heads
-        pi = F.softmax(self.gate_head(h) / self.gate_temperature, dim=-1).view(batch, n_assets, 3)
+        if self.gate_inputs == "h":
+            gate_in = h
+        else:
+            g = compute_gate_features(self.gate_feature_set, flat, **self.gate_feature_options)  # per-asset, (batch * n_assets, G)
+            gate_in = g if self.gate_inputs == "features" else torch.cat([h, g], dim=1)
+        pi = F.softmax(self.gate_head(gate_in) / self.gate_temperature, dim=-1).view(batch, n_assets, 3)
         pi_bounce = pi[..., 0]
         pi_break  = pi[..., 1]
         pi_hover  = pi[..., 2]

@@ -33,11 +33,6 @@ FSM_EVENT_LABELS = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Core computations (importable for tests)
-# ---------------------------------------------------------------------------
-
-
 def levels_original_scale(dataset):
     """Per-window Fibonacci levels denormalized to original price scale: (B, N, 7)."""
     levels = dataset.fib_levels * dataset.sample_range.unsqueeze(-1) + dataset.sample_min.unsqueeze(-1)
@@ -182,11 +177,6 @@ def fsm_events_per_asset(prices_aligned, tolerance=PAPER_BAND):
     return counts
 
 
-# ---------------------------------------------------------------------------
-# Figures
-# ---------------------------------------------------------------------------
-
-
 def _date_ticks(ax, dates, n_ticks=6):
     """Sparse date tick labels on an integer-indexed time axis."""
     idx = np.unique(np.linspace(0, len(dates) - 1, n_ticks).round().astype(int))
@@ -229,7 +219,6 @@ def plot_distance_heatmap(dates, abs_nearest, basket, eps, output_file):
     ax.set_yticks(range(len(basket)), basket, fontsize=8)
     _date_ticks(ax, dates)
     fig.colorbar(im, ax=ax, fraction=0.025, label="min |D| (normalized)")
-    # Mark near-level days
     near_t, near_a = np.where(abs_nearest < eps)
     ax.scatter(near_t, near_a, s=2, color="red", label=f"|D| < {eps}")
     ax.legend(fontsize=8, loc="upper right")
@@ -374,11 +363,6 @@ def plot_conditional_returns(cond_stats, basket, output_heatmap, output_overlays
     return [(a, b, float(k)) for k, (a, b) in ranked]
 
 
-# ---------------------------------------------------------------------------
-# Findings markdown
-# ---------------------------------------------------------------------------
-
-
 def write_findings(output_dir, basket, dates, mask, cooc, xcorr_summary, fsm_counts, cond_stats, top_pairs, eps):
     """One-screen Exp 2 findings: headline number(s) per check (a)/(b)/(c)."""
     n = len(basket)
@@ -409,10 +393,6 @@ def write_findings(output_dir, basket, dates, mask, cooc, xcorr_summary, fsm_cou
     lines += ["", "Figures: `figA_simultaneous_levels.png`; combined: `../exp2_basket_comparison.png`."]
     (Path(output_dir) / "exp2_findings.md").write_text("\n".join(lines) + "\n")
 
-
-# ---------------------------------------------------------------------------
-# Cross-basket comparison
-# ---------------------------------------------------------------------------
 
 # Basket name -> issue_ids (None = the default basket from US_Stocks_Multi)
 EXP2_BASKETS = {
@@ -486,11 +466,6 @@ def main_fib_basket_comparison(output_dir=None, eps=PAPER_BAND, max_lag=10):
         print(f"{name}: lift={s['lift']:.2f}, peak |xcorr|={s['peak_abs_xcorr']:.3f} at lag {s['peak_lag']}, max KS={s['max_ks']:.2f}")
     print(f"Exp 2 basket comparison written to: {output_dir}")
     return stats
-
-
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
 
 
 def main_fib_analysis(

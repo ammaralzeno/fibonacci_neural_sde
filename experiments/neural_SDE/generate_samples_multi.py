@@ -249,7 +249,6 @@ def main_mc_multi_asset(
 
     learned_corr = model.model.correlation_matrix().detach().cpu().numpy().astype(np.float32)
 
-    # NPZ artifact
     synthetic_artifacts_dir = Path(__file__).resolve().parents[2] / "Data" / "Synthetic"
     synthetic_artifacts_dir.mkdir(parents=True, exist_ok=True)
     artifacts_file = synthetic_artifacts_dir / "synthetic_rollout_MC_multi_valid_samples.npz"
@@ -266,7 +265,6 @@ def main_mc_multi_asset(
         master_seed=np.asarray([int(seed)], dtype=np.int64),
     )
 
-    # CSV artifact (long format, one row per asset per day per path)
     c_idx, m_idx, a_idx = np.indices((len(test_dates), mc_paths, n_assets)).reshape(3, -1)
     path_idx = c_idx * mc_paths + m_idx
     n_rows = n_steps + 1
@@ -292,7 +290,6 @@ def main_mc_multi_asset(
     synthetic_output_file = synthetic_artifacts_dir / "synthetic_rollout_paths_MultiMoE.csv"
     frame.to_csv(synthetic_output_file, index=False)
 
-    # Correlation sanity plot
     real_corr = np.corrcoef(_daily_returns(dataset.prices_aligned), rowvar=False).astype(np.float32)
     valid_paths = synthetic_paths[is_valid] if is_valid.any() else synthetic_paths
     synth_returns = _daily_returns(valid_paths).reshape(-1, n_assets)
@@ -300,7 +297,6 @@ def main_mc_multi_asset(
     corr_plot_file = synthetic_artifacts_dir / "correlation_sanity_multi.png"
     mae = _plot_correlation_sanity(real_corr, synth_corr, corr_plot_file, basket)
 
-    # One ensemble figure per forecast origin
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     for cond_idx, test_date in enumerate(test_dates):
