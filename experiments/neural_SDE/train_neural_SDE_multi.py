@@ -79,7 +79,7 @@ def main(trainer_cfg, save_rollout_plots, model_type):
     )
 
     checkpoint_callback = ModelCheckpoint(
-            monitor="val/loss",
+            monitor=trainer_cfg.get("checkpoint_monitor", "val/loss"),
             mode="min",
             auto_insert_metric_name=False,  # Avoid "val/loss" key be part of the filename, explicitly add the "val_loss" to the filename instead
             filename="best-{epoch:02d}-val_loss={val/loss:.4f}_NEW_" + model_type,  # Explicitly named metric val_loss
@@ -111,7 +111,7 @@ def main(trainer_cfg, save_rollout_plots, model_type):
         logger=logger,
         accelerator="cpu",
         # Correlation configs peak after a few epochs, then overfit (Exp 3)
-        callbacks=[checkpoint_callback, EarlyStopping(monitor="val/loss", mode="min", patience=4)]
+        callbacks=[checkpoint_callback, EarlyStopping(monitor=trainer_cfg.get("checkpoint_monitor", "val/loss"), mode="min", patience=4)]
     )
     trainer.fit(mdl, train_dataloaders=train_loader, val_dataloaders=val_loader)
 
@@ -180,6 +180,7 @@ if __name__ == "__main__":
     parser.add_argument("--issue-ids", nargs="*", default=None, help="Override the basket of IssueIds from the config.")
     parser.add_argument("--run-name", default=None, help="Override run_cfg.run_name (log directory name).")
     parser.add_argument("--seed", type=int, default=None, help="Override run_cfg.rng_seed.")
+    parser.add_argument("--gate", default=None, help="MoE gate variant from US_Stocks_Multi.GATE_VARIANTS.")
     parser.add_argument("--start-date", default=None, help="Override dset_cfg.start_date.")
     parser.add_argument("--end-date", default=None, help="Override dset_cfg.end_date.")
     args = parser.parse_args()
@@ -190,6 +191,10 @@ if __name__ == "__main__":
     cfg_path = f"trainer_cfg.neural_SDE.{args.trainer_cfg}"
     cfg_module = importlib.import_module(cfg_path, package=__package__ or "experiments.neural_SDE")
     trainer_cfg = cfg_module.get_trainer_cfg()
+
+    if args.gate:
+        from experiments.neural_SDE.trainer_cfg.neural_SDE.US_Stocks_Multi import apply_gate_variant
+        trainer_cfg = apply_gate_variant(trainer_cfg, args.gate)
 
     if args.issue_ids:
         trainer_cfg["dset_cfg"] = dict(trainer_cfg["dset_cfg"], issue_ids=args.issue_ids)

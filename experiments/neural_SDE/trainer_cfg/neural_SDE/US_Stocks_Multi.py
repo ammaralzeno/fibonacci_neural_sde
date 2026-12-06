@@ -5,6 +5,26 @@ from torchmetrics import MeanAbsoluteError
 from amgm import config as amgm_config
 from amgm.models.mlp_multi import NeuralSDEMoEMultiAsset
 
+REGIONAL_VARIANCE = {
+    "gate_reg_mode": "regional_variance", "entropy_beta": 7.0, "entropy_beta_min": 1.5,
+    "expert_balance_lambda": 2.0, "gate_temperature_max": 5.0, "gate_temperature_min": 0.5,
+    "gate_temperature_decay_steps": 800,
+}
+# MoE gate variants (top-level trainer_cfg overrides, plus model_cfg overrides under "model_cfg")
+GATE_VARIANTS = {
+    "baseline": {},
+    "regional_variance": REGIONAL_VARIANCE,
+    "regional_variance_features": {**REGIONAL_VARIANCE, "model_cfg": {"gate_inputs": "features"}},
+}
+
+
+def apply_gate_variant(trainer_cfg, name):
+    overrides = dict(GATE_VARIANTS[name])
+    trainer_cfg["model_cfg"] = dict(trainer_cfg["model_cfg"], **overrides.pop("model_cfg", {}))
+    trainer_cfg.update(overrides)
+    return trainer_cfg
+
+
 def get_trainer_cfg():
     # Relationship-driven basket: same-sector assets (SectorCode 40), mean pairwise
     # return corr 0.84 in 2014-2017.
@@ -43,6 +63,8 @@ def get_trainer_cfg():
         corr_init=None,     # overwritten at runtime with the increment correlation of the training data
         use_context=True,   # Experiment 3 ablation flag: portfolio context in gate/expert inputs
         learn_corr=True,    # Experiment 3 ablation flag: learn R (False freezes R = I)
+        gate_inputs="h",    # "h" (legacy), "features" (gate sees only per-asset gate features) or "h+features"
+        gate_feature_set="price_v1",
     )
 
     trainer_cfg = dict(
@@ -57,7 +79,12 @@ def get_trainer_cfg():
         entropy_beta_min=1e-2,
         entropy_beta_warmup_steps=200,
         entropy_beta_decay_steps=800,     # Set to 0 to have a constant entropy_beta value during training
+        gate_reg_mode="entropy",
+        gate_temperature_max=1.0,
+        gate_temperature_min=1.0,
+        gate_temperature_decay_steps=0,
         expert_balance_lambda=0,
+        checkpoint_monitor="val/loss_sde",
         compile_model=False,  # CPU training: torch.compile needs Python dev headers and gains little for this model size
     )
 

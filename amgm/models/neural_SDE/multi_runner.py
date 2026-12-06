@@ -2,6 +2,7 @@ import math
 
 import torch
 
+from amgm.models.neural_SDE.gate_regularizers import gate_reward, balance_loss as compute_balance_loss
 from amgm.models.neural_SDE.runner import NeuralSDERunner
 
 
@@ -60,14 +61,17 @@ class MultiAssetNeuralSDERunner(NeuralSDERunner):
         mean_entropy = torch.mean(entropy_per_sample)
 
         f_m = torch.mean(pi_flat, dim=0)
-        balance_loss = torch.sum((f_m - (1.0 / 3.0)) ** 2)
+        balance_loss = compute_balance_loss(pi_flat)
         pi_var_per_expert = torch.var(pi_flat, dim=0, unbiased=False)
         mean_pi_var = torch.mean(pi_var_per_expert)
         beta = self.entropy_beta if entropy_beta is None else float(entropy_beta)
         entropy_term = beta * mean_entropy
         balance_term = self.expert_balance_lambda * balance_loss
 
-        loss = sde_loss - entropy_term + balance_term
+        gate_reg_term = gate_reward(
+            self.gate_reg_mode, pi_flat, beta, adaptive_entropy_clip=self.adaptive_entropy_clip
+        )
+        loss = sde_loss - gate_reg_term + balance_term
 
         x_tp1_pred = x_t + mu * self.default_dt     # mean prediction for x_tp1
         sigma = chol_sigma.diagonal(dim1=-2, dim2=-1)  # per-asset vols, (batch, N)
@@ -75,6 +79,7 @@ class MultiAssetNeuralSDERunner(NeuralSDERunner):
         return {
             "loss": loss,
             "sde_loss": sde_loss,
+            "gate_reg_term": gate_reg_term,
             "entropy_term": entropy_term,
             "balance_term": balance_term,
             "mean_entropy": mean_entropy,
