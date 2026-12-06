@@ -150,11 +150,6 @@ def main_compare_baskets(log_root=None, output_dir=None):
     return table
 
 
-# ---------------------------------------------------------------------------
-# Period comparison (same baskets, different training periods)
-# ---------------------------------------------------------------------------
-
-
 def _period_run_name(config, basket, period, seed):
     name = config + PERIOD_BASKETS[basket] + PERIOD_SUFFIX[period]
     return name if seed == SEEDS[0] else f"{name}_s{seed}"

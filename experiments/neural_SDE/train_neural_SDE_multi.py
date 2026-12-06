@@ -71,7 +71,6 @@ def main(trainer_cfg, save_rollout_plots, model_type):
     seed_everything(seed, workers=True)
 
     version = run_cfg.get("run_name", "US_Stocks_Multi")
-    # metrics.csv in the log dir feeds the Experiment 3 ablation table and curves
     logger = pl_loggers.CSVLogger(
         save_dir=wdir / "logs",
         name=Path(__file__).stem,
@@ -110,7 +109,7 @@ def main(trainer_cfg, save_rollout_plots, model_type):
         check_val_every_n_epoch=1,
         logger=logger,
         accelerator="cpu",
-        # Correlation configs peak after a few epochs, then overfit (Exp 3)
+        # The joint model overfits after a few epochs
         callbacks=[checkpoint_callback, EarlyStopping(monitor=trainer_cfg.get("checkpoint_monitor", "val/loss"), mode="min", patience=4)]
     )
     trainer.fit(mdl, train_dataloaders=train_loader, val_dataloaders=val_loader)
