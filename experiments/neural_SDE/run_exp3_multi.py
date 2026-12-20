@@ -1,8 +1,9 @@
-"""Integration test: MoE gate variants x joint-model ablations on the Exp 1 portfolios.
+"""Experiment 3: joint-model ablations across portfolios, training periods and MoE gate variants.
 
-Trains every portfolio x period x gate variant x Exp 3 config x seed (skips finished runs),
-then writes integration_results.csv and integration_summary.csv (delta validation NLL vs the
-independent run with the same gate and seed, plus mean expert utilization).
+Trains every portfolio x period x gate variant x Exp 3 config x seed (skips finished runs), then writes
+results.csv and summary.csv to logs/exp3 (change in best validation NLL vs the independent run with the
+same gate and seed, the basket's mean correlation and its ceiling -0.5 log det R, mean expert utilization)
+and period_gain.png (gain of the learned correlation per portfolio and period).
 """
 
 import argparse
@@ -12,7 +13,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+import yaml
 
 from amgm import config as amgm_config
 from experiments.neural_SDE.compare_ablations_multi import EXP3_CONFIGS
@@ -44,6 +48,30 @@ def train(job):
     subprocess.run(cmd, cwd=SCRIPT.parent, check=True, capture_output=True)
 
 
+def correlation_stats(job):
+    """Mean off-diagonal correlation and ceiling -0.5 log det R of a run's training increments."""
+    # BaseLoader: hparams.yaml contains python/name tags that safe_load rejects
+    hparams = yaml.load((LOG_ROOT / run_name(*job) / "hparams.yaml").read_text(), Loader=yaml.BaseLoader)
+    corr = np.asarray(hparams["model_cfg"]["corr_init"], dtype=float)
+    return corr[~np.eye(len(corr), dtype=bool)].mean(), -0.5 * np.linalg.slogdet(corr)[1]
+
+
+def plot_period_gain(results, gate, output_file):
+    """Gain of the learned correlation (best validation NLL vs independent) per portfolio and period."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.2))
+    corr_only = results[(results["config"] == "exp3_corr_only") & (results["gate"] == gate)]
+    for portfolio, group in corr_only.groupby("portfolio"):
+        stats = group.groupby("period")["delta"].agg(["mean", "std"]).reindex(list(PERIODS))
+        ax.errorbar(stats.index, stats["mean"], yerr=stats["std"], marker="o", capsize=4, label=portfolio)
+    ax.axhline(0, color="black", linewidth=0.8, label="Independent baseline")
+    ax.set_ylabel("delta best validation NLL vs independent")
+    ax.legend(fontsize=8)
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(output_file, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def collect(jobs):
     rows = []
     for job in jobs:
@@ -72,11 +100,15 @@ if __name__ == "__main__":
     keys = ["portfolio", "period", "gate", "seed"]
     base = results[results["config"] == "exp3_independent"].set_index(keys)["nll"]
     results["delta"] = results["nll"].values - base.reindex(pd.MultiIndex.from_frame(results[keys])).values
-    out = LOG_ROOT.parent / "integration"
+    out = LOG_ROOT.parent / "exp3"
     out.mkdir(exist_ok=True)
-    results.to_csv(out / "integration_results.csv", index=False)
+    results.to_csv(out / "results.csv", index=False)
     summary = results.groupby(["portfolio", "period", "gate", "config"], sort=False).agg(
         delta_mean=("delta", "mean"), delta_std=("delta", "std"), nll_mean=("nll", "mean"),
         pi_e0=("pi_e0", "mean"), pi_e1=("pi_e1", "mean"), pi_e2=("pi_e2", "mean")).round(3)
-    summary.to_csv(out / "integration_summary.csv")
-    print(summary.to_string())
+    stats = {key: correlation_stats((*key, "exp3_independent", args.seeds[0])) for key in set(summary.index.droplevel("config"))}
+    summary.insert(0, "mean_corr", [stats[key[:3]][0] for key in summary.index])
+    summary.insert(1, "ceiling", [stats[key[:3]][1] for key in summary.index])
+    summary.round(3).to_csv(out / "summary.csv")
+    plot_period_gain(results, args.gates[0], out / "period_gain.png")
+    print(summary.round(3).to_string())

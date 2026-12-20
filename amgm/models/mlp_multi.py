@@ -34,12 +34,9 @@ class NeuralSDEMoEMultiAsset(nn.Module):
         self.gate_temperature = gate_temperature
 
         self.lookback_window = lookback_window
-        self.n_assets = n_assets
-        self.num_features = num_features
         # Ablation flags (Experiment 3): use_context=False removes the portfolio
         # context from every gate/expert input; learn_corr=False freezes R = I.
         self.use_context = use_context
-        self.learn_corr = learn_corr
 
         # Shared per-asset encoder tower (same architecture as the single-asset baseline)
         layers = [nn.Linear(lookback_window, hidden_sizes[0]), nn.ReLU()]

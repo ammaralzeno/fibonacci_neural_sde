@@ -1,8 +1,8 @@
-"""Experiment 3: compare ablation configurations — validation NLL table + convergence.
+"""Experiment 3: compare the four ablation configurations of one run family.
 
-Reads each run's metrics.csv (CSVLogger) and checkpoint, and writes the Exp 3
-deliverables: exp3_nll_table.csv, exp3_convergence.png, exp3_corr_heatmaps.png,
-exp3_findings.md (does joint modeling provide value?).
+Reads each run's metrics.csv (CSVLogger) and checkpoint, and writes the validation NLL table
+(exp3_nll_table.csv), the convergence curves (exp3_convergence.png) and the learned correlation
+matrices (exp3_corr_heatmaps.png).
 """
 
 import argparse
@@ -115,33 +115,8 @@ def plot_corr_heatmaps(corrs, output_file):
     plt.close(fig)
 
 
-def write_findings(output_dir, table):
-    """One-screen Exp 3 findings for the headline basket (seed-42 detail)."""
-    def nll(use_context, learn_corr):
-        row = table[(table["use_context"] == use_context) & (table["learn_corr"] == learn_corr)]
-        return float(row["best_val_nll"].iloc[0])
-
-    lines = [
-        "# Exp 3 findings — same-sector basket, seed 42 (detail)",
-        "",
-        "| Configuration | best val NLL | delta vs independent |",
-        "|---|---|---|",
-    ]
-    for _, r in table.iterrows():
-        delta = f"{r['delta_vs_independent']:+.3f}" if "delta_vs_independent" in table else "—"
-        lines.append(f"| {r['label']} | {r['best_val_nll']:.3f} | {delta} |")
-    lines += [
-        "",
-        f"Correlation channel: {nll(False, True) - nll(False, False):+.3f} nats; "
-        f"context channel: {nll(True, False) - nll(False, False):+.3f}.",
-        "Multi-seed, multi-basket version: `exp3_basket_findings.md`.",
-        "Figures: `exp3_convergence.png`, `exp3_corr_heatmaps.png`. Data: `exp3_nll_table.csv`.",
-    ]
-    (Path(output_dir) / "exp3_findings.md").write_text("\n".join(lines) + "\n")
-
-
 def main_compare_ablations(log_root=None, output_dir=None, run_names=None):
-    """Build all Exp 3 deliverables from the finished ablation runs."""
+    """Build the Exp 3 table and figures from the finished ablation runs."""
     if log_root is None:
         log_root = amgm_config.work_dir("neural_SDE") / "logs" / "train_neural_SDE_multi"
     if output_dir is None:
@@ -164,7 +139,6 @@ def main_compare_ablations(log_root=None, output_dir=None, run_names=None):
     if corrs:
         plot_corr_heatmaps(corrs, output_dir / "exp3_corr_heatmaps.png")
 
-    write_findings(output_dir, table)
     print(table.to_string(index=False))
     print(f"Exp 3 deliverables written to: {output_dir}")
     return table

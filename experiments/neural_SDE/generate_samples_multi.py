@@ -44,8 +44,7 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
     """Correlated MC rollout: x_{t+1} = x_t + mu*dt + (chol_sigma @ z)*sqrt(dt), z ~ N(0, I_N).
 
     The rolling window is re-normalized per asset before every inference, matching
-    training-time preprocessing. Returns (batch, n_steps+1, N) original-scale paths
-    and (batch, n_steps, N, 3) gate probabilities.
+    training-time preprocessing. Returns (batch, n_steps+1, N) original-scale paths.
     """
     gen = torch.Generator().manual_seed(int(seed))
 
@@ -53,15 +52,14 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
 
     # Keep one rollout per sample: shape [batch_size, n_steps + 1, N]
     synthetic_path = [x_window_original[:, -1, :].detach().cpu().numpy()]  # For continuous plot visualization
-    pi_path = []
     with torch.no_grad():
-        for step_idx in range(n_steps):
+        for _ in range(n_steps):
             x_min, x_range = _compute_min_range_multi(x_window_original)
             x_window = (x_window_original - x_min) / x_range
 
             f_t, _ = _fib_features_multi(x_window.numpy())
             f_t = torch.from_numpy(f_t)
-            mu, chol_sigma, pi = model(x_window, f_t)
+            mu, chol_sigma, _ = model(x_window, f_t)
 
             z = torch.randn(mu.shape, generator=gen, dtype=mu.dtype, device=mu.device)  # (batch, N)
             noise = (chol_sigma @ z.unsqueeze(-1)).squeeze(-1)  # (batch, N) correlated across assets
@@ -69,13 +67,9 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
             x_next_original = x_next_norm * x_range[:, 0, :] + x_min[:, 0, :]
 
             synthetic_path.append(x_next_original.detach().cpu().numpy())
-            pi_path.append(pi.detach().cpu().numpy())
             x_window_original = torch.cat([x_window_original[:, 1:, :], x_next_original.unsqueeze(1)], dim=1)
 
-    return (
-        np.stack(synthetic_path, axis=1).astype(np.float32),
-        np.stack(pi_path, axis=1).astype(np.float32),
-    )
+    return np.stack(synthetic_path, axis=1).astype(np.float32)
 
 
 def _select_forecast_origins(dataset, n_conditions, seed):
@@ -217,7 +211,7 @@ def main_mc_multi_asset(
     model.eval()
 
     dt = float(dset_cfg.get("dt", 1.0))
-    synthetic_paths, pi_paths = _rollout_sde_multi(
+    synthetic_paths = _rollout_sde_multi(
         model,
         batch,
         n_steps=n_steps,

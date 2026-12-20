@@ -190,3 +190,60 @@ Run the temporal diagnostic tests:
 ```bash
 python -m pytest tests/test_temporal_gating.py -q
 ```
+
+### 8. Multi-Asset Joint Model (Experiment 3)
+
+The joint model extends the single-asset MoE Neural SDE to a basket of N assets. Each asset keeps the single-asset pipeline (encoder, Fibonacci distances, Bounce / Break / Hover experts, gate), shared across assets. Two additions let the assets see each other:
+
+- **Portfolio context:** the mean of the assets' encoder outputs is appended to every asset's gate and expert input.
+- **Learned correlation R:** the one-step shocks of the assets are correlated, `Sigma = diag(sigma) R diag(sigma)`. `R = L L^T` with unit-norm rows of `L`, so it is always a valid correlation matrix. It starts at the correlation of the training price changes and is trained with the rest of the model.
+
+<p align="center">
+	<img src="Results/joint_model_architecture.png" alt="Joint model architecture" width="80%" />
+</p>
+
+The loss is the Gaussian negative log-likelihood (NLL) of all assets' next-step moves under `Sigma`, plus the gate regularizer. The two additions are independent switches, giving the four Experiment 3 configurations:
+
+| Config (`--trainer_cfg`) | `use_context` | `learn_corr` |
+|---|---|---|
+| `exp3_independent` (baseline, R = I) | False | False |
+| `exp3_corr_only` | False | True |
+| `exp3_context_only` | True | False |
+| `exp3_full` | True | True |
+
+The MoE gate options of the single-asset model (regularizers, temperature annealing, gate features) are available through `--gate` (`baseline`, `regional_variance`, `regional_variance_features`, see `GATE_VARIANTS` in `trainer_cfg/neural_SDE/US_Stocks_Multi.py`). The default is the baseline gate of the white paper.
+
+Train one configuration and compare the four runs (use `--issue-ids` to choose the basket and `--seed` to change the seed):
+
+```bash
+python experiments/neural_SDE/train_neural_SDE_multi.py --trainer_cfg exp3_full
+python experiments/neural_SDE/compare_ablations_multi.py
+```
+
+Run the full grid (3 portfolios x 3 training periods x 6 seeds x 4 configs; `--gates` adds gate variants):
+
+```bash
+python experiments/neural_SDE/run_exp3_multi.py --gates baseline
+```
+
+Results are written to `workspace/neural_SDE/logs/exp3/` (`results.csv`, `summary.csv`, `period_gain.png`).
+
+#### Summary
+
+Each portfolio has 4 stocks: concentrated (information technology), diversified (four sectors) and high-correlation (the homebuilders Lennar, PulteGroup, Toll Brothers, KB Home). The table gives the change in best validation NLL (nats per day) versus the independent model with the same seed, mean ± sd over 6 seeds; negative is better. "Ceiling" is `-0.5 log det(R)`, the largest gain that the correlation of the training data can explain.
+
+| Portfolio | Period | Mean corr. | Ceiling | Correlation only | Context only | Full joint |
+|---|---|---|---|---|---|---|
+| Concentrated | 2015-2017 | 0.30 | 0.25 | -0.21 ± 0.15 | -0.21 ± 0.27 | -0.39 ± 0.38 |
+| Concentrated | 2018-2020 | 0.48 | 0.56 | -0.36 ± 0.13 | -0.01 ± 0.04 | -0.43 ± 0.13 |
+| Concentrated | 2014-2020 | 0.41 | 0.43 | -0.35 ± 0.16 | -0.01 ± 0.06 | -0.36 ± 0.14 |
+| Diversified | 2015-2017 | 0.20 | 0.11 | -0.10 ± 0.04 | -0.22 ± 0.27 | -0.25 ± 0.37 |
+| Diversified | 2018-2020 | 0.41 | 0.46 | -0.35 ± 0.09 | +0.06 ± 0.04 | -0.31 ± 0.07 |
+| Diversified | 2014-2020 | 0.33 | 0.30 | -0.21 ± 0.09 | -0.03 ± 0.05 | -0.23 ± 0.07 |
+| High-correlation | 2015-2017 | 0.70 | 1.28 | -1.40 ± 0.14 | -0.04 ± 0.06 | -1.43 ± 0.14 |
+| High-correlation | 2018-2020 | 0.77 | 1.62 | -1.43 ± 0.10 | +0.04 ± 0.14 | -1.47 ± 0.09 |
+| High-correlation | 2014-2020 | 0.74 | 1.47 | -1.35 ± 0.19 | +0.05 ± 0.06 | -1.30 ± 0.18 |
+
+- Learning the correlation improves the validation NLL, and the gain grows with the correlation of the basket: about 0.3 nats for the concentrated and diversified portfolios in 2018-2020, about 1.4 for the homebuilders. The gain of the correlation-only model stays within 0.2 nats of the ceiling.
+- The portfolio context alone does not improve the fit, and adding it to the learned correlation changes little.
+- The NLL measures how well the model fits the next-day moves. It is evaluated on a random 20% of the windows of the same period, so it compares configurations but is not an out-of-sample forecast.

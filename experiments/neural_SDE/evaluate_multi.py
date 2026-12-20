@@ -25,7 +25,7 @@ from experiments.neural_SDE.path_metrics import (
     EVENTS, FIB_LEVELS, conditional_stats, correlation_error, cross_correlation, fib_distance, fib_event_counts,
     js_distance, ks_distance, lag1_autocorr, max_drawdown, simple_returns, simulate_vasicek, tail_dependence,
 )
-from experiments.neural_SDE.run_integration_multi import LOG_ROOT, PERIODS, PORTFOLIOS, SEEDS, run_name
+from experiments.neural_SDE.run_exp3_multi import LOG_ROOT, PERIODS, PORTFOLIOS, SEEDS, run_name
 from experiments.neural_SDE.trainer_cfg.neural_SDE.US_Stocks_Multi import GATE_VARIANTS
 
 N_ORIGINS, MC_PATHS, N_STEPS, EPS = 200, 20, 100, 0.02  # EPS: Fibonacci state-machine tolerance
@@ -76,7 +76,7 @@ def evaluate_group(pf, period, gate, seed):
 
     batch = {"price_window_original": torch.from_numpy(hist).repeat_interleave(MC_PATHS, dim=0).float()}
     for config, model in models.items():
-        paths, _ = _rollout_sde_multi(model, batch, N_STEPS, float(dset_cfg.get("dt", 1.0)), seed)
+        paths = _rollout_sde_multi(model, batch, N_STEPS, float(dset_cfg.get("dt", 1.0)), seed)
         valid = np.array([all(common.sanity_check_path(p[:, a]) for a in range(paths.shape[-1])) for p in paths])
         sources[config], valid_frac[config] = describe(paths[valid], origin[valid], lo, span), valid.mean()
 
