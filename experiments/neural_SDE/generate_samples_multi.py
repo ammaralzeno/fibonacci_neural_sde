@@ -30,11 +30,12 @@ def _compute_min_range_multi(x_window):
     return x_min, x_range
 
 
-def _rollout_sde_multi(model, batch, n_steps, dt, seed):
+def _rollout_sde_multi(model, batch, n_steps, dt, seed, return_gates=False):
     """Correlated MC rollout: x_{t+1} = x_t + mu*dt + (chol_sigma @ z)*sqrt(dt), z ~ N(0, I_N).
 
     The rolling window is re-normalized per asset before every inference, matching
-    training-time preprocessing. Returns (batch, n_steps+1, N) original-scale paths.
+    training-time preprocessing. Returns (batch, n_steps+1, N) original-scale paths, and with
+    return_gates also the (batch, n_steps, N, 3) gate probabilities that produced each step.
     """
     gen = torch.Generator().manual_seed(int(seed))
 
@@ -42,6 +43,7 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
 
     # Keep one rollout per sample: shape [batch_size, n_steps + 1, N]
     synthetic_path = [x_window_original[:, -1, :].detach().cpu().numpy()]  # For continuous plot visualization
+    gates = []
     with torch.no_grad():
         for _ in range(n_steps):
             x_min, x_range = _compute_min_range_multi(x_window_original)
@@ -49,7 +51,9 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
 
             f_t, _ = _fib_features_multi(x_window.numpy())
             f_t = torch.from_numpy(f_t)
-            mu, chol_sigma, _ = model(x_window, f_t)
+            mu, chol_sigma, pi = model(x_window, f_t)
+            if return_gates:
+                gates.append(pi.cpu().numpy())
 
             z = torch.randn(mu.shape, generator=gen, dtype=mu.dtype, device=mu.device)  # (batch, N)
             noise = (chol_sigma @ z.unsqueeze(-1)).squeeze(-1)  # (batch, N) correlated across assets
@@ -59,7 +63,8 @@ def _rollout_sde_multi(model, batch, n_steps, dt, seed):
             synthetic_path.append(x_next_original.detach().cpu().numpy())
             x_window_original = torch.cat([x_window_original[:, 1:, :], x_next_original.unsqueeze(1)], dim=1)
 
-    return np.stack(synthetic_path, axis=1).astype(np.float32)
+    paths = np.stack(synthetic_path, axis=1).astype(np.float32)
+    return (paths, np.stack(gates, axis=1)) if return_gates else paths
 
 
 def _select_forecast_origins(dataset, n_conditions, seed):
