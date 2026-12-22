@@ -32,6 +32,10 @@ Feature sets
                   tolerance of the Fibonacci event detector.
 ``vol_only`` (2 features)
     log_vol_ratio, log_range_vol. Ablation: does the gate only route on volatility?
+``levels_only`` (7 features)
+    dist_vol_k. Ablation: is the position between the levels enough?
+``no_<group>``
+    price_v1 without one group of ``PRICE_V1_GROUPS``: levels, approach, velocity, volatility or dwell.
 """
 
 from __future__ import annotations
@@ -100,11 +104,14 @@ def price_v1(
     )
 
 
-_VOL_ONLY_IDX = [PRICE_V1_NAMES.index("log_vol_ratio"), PRICE_V1_NAMES.index("log_range_vol")]
-
-
-def vol_only(x: torch.Tensor, **options) -> torch.Tensor:
-    return price_v1(x, **options)[:, _VOL_ONLY_IDX]
+# Groups of price_v1 columns, for ablations
+PRICE_V1_GROUPS = {
+    "levels": PRICE_V1_NAMES[:len(FIB_RATIOS)],
+    "approach": ("approach",),
+    "velocity": tuple(f"vel_{k}" for k in VELOCITY_LAGS),
+    "volatility": ("log_vol_ratio", "log_range_vol"),
+    "dwell": ("zone_days",),
+}
 
 
 @dataclass(frozen=True)
@@ -114,9 +121,19 @@ class GateFeatureSet:
     min_lookback: int
 
 
+def _price_v1_subset(*groups: str) -> GateFeatureSet:
+    """The price_v1 columns of the given groups, in their price_v1 order."""
+    names = tuple(name for name in PRICE_V1_NAMES if any(name in PRICE_V1_GROUPS[group] for group in groups))
+    columns = [PRICE_V1_NAMES.index(name) for name in names]
+    return GateFeatureSet(lambda x, **options: price_v1(x, **options)[:, columns], names, 61)
+
+
 GATE_FEATURE_SETS: dict[str, GateFeatureSet] = {
     "price_v1": GateFeatureSet(price_v1, PRICE_V1_NAMES, 61),
-    "vol_only": GateFeatureSet(vol_only, ("log_vol_ratio", "log_range_vol"), 61),
+    "vol_only": _price_v1_subset("volatility"),
+    "levels_only": _price_v1_subset("levels"),
+    **{f"no_{left_out}": _price_v1_subset(*(group for group in PRICE_V1_GROUPS if group != left_out))
+       for left_out in PRICE_V1_GROUPS},
 }
 
 
