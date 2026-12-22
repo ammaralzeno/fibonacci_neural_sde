@@ -6,6 +6,8 @@ from amgm.models.neural_SDE.checkpoints import load_runner
 from amgm.models.neural_SDE.gate_config import GATE_PRESETS
 from amgm.models.neural_SDE.multi_runner import MultiAssetNeuralSDERunner
 from amgm.models.neural_SDE.runner import NeuralSDERunner
+from experiments.neural_SDE.generate_samples import _load_model_checkpoint
+from experiments.neural_SDE.generate_samples_multi import _load_multi_checkpoint
 from experiments.neural_SDE.trainer_cfg.neural_SDE import US_Stocks, US_Stocks_Multi
 
 
@@ -34,8 +36,10 @@ def test_round_trip_restores_class_weights_and_temperature(saved):
     assert "hyper_parameters" in checkpoint
 
 
-def test_temperature_can_be_left_at_one_to_reproduce_old_samples(saved):
-    assert load_runner(saved[1], restore_temperature=False)[0].model.gate_temperature == 1.
+def test_sampling_scripts_use_the_trained_temperature(saved):
+    runner, path = saved
+    load = _load_multi_checkpoint if isinstance(runner, MultiAssetNeuralSDERunner) else _load_model_checkpoint
+    assert load(path).model.gate_temperature == .5
 
 
 def test_names_of_compiled_and_early_models_are_translated(saved):

@@ -25,8 +25,7 @@ def _resolve_seed(seed_value):
 
 
 def _load_model_checkpoint(checkpoint_path):
-    # Known error, kept until the separate fix: the gate is sampled at temperature 1, not as trained.
-    return load_runner(checkpoint_path, restore_temperature=False)[0]
+    return load_runner(checkpoint_path)[0]
 
 
 def _build_dataset(dset_cfg, seed, batch_size):

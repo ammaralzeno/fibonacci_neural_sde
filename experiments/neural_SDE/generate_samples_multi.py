@@ -19,8 +19,7 @@ from experiments.neural_SDE.train_neural_SDE import _resolve_seed
 
 
 def _load_multi_checkpoint(checkpoint_path):
-    # Known error, kept until the separate fix: the gate is sampled at temperature 1, not as trained.
-    return load_runner(checkpoint_path, restore_temperature=False)[0]
+    return load_runner(checkpoint_path)[0]
 
 
 def _compute_min_range_multi(x_window):

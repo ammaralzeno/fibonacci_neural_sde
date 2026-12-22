@@ -64,7 +64,7 @@ class MultiAssetNeuralSDERunner(NeuralSDERunner):
         loss = sde_loss - gate["gate_reg_term"] + gate["balance_term"]
 
         x_tp1_pred = x_t + mu * self.default_dt     # mean prediction for x_tp1
-        sigma = chol_sigma.diagonal(dim1=-2, dim2=-1)  # per-asset vols, (batch, N)
+        sigma = chol_sigma.norm(dim=-1)  # per-asset vols sqrt(diag(Sigma)), (batch, N)
 
         return {
             "loss": loss,
