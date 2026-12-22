@@ -17,12 +17,7 @@ from amgm.data.neural_SDE import NeuralSDEDataset, SyntheticNeuralSDEDataset
 from amgm.models.neural_SDE.runner import NeuralSDERunner
 import amgm.utils.common as common
 import amgm.utils.myplot as myplot
-
-# For parallel run is necessary otherwise, torch will overload each vCPU
-# torch.set_num_threads(1)          # limit PyTorch to 1 thread for intra-op parallelism
-# torch.set_num_interop_threads(1)  # limit inter-op parallelism to 1 thread
-torch.set_num_threads(16)
-torch.set_num_interop_threads(2)
+from amgm.utils.threads import configure_threads
 
 
 def _resolve_seed(seed_value):
@@ -269,6 +264,7 @@ def main(
 
 
 if __name__ == "__main__":
+    configure_threads()
     # This script saves 10 model checkpoints with best val_acc in Path(logger.log_dir) / "checkpoints"
     logging.basicConfig(
         level=logging.INFO,

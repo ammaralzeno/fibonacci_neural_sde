@@ -16,13 +16,13 @@ import numpy as np
 from scipy.stats import ks_2samp
 
 from amgm import config as amgm_config
+from amgm.fibonacci import FIB_RATIOS
 from amgm.data.neural_SDE_multi import MultiAssetNeuralSDEDataset
 from experiments.neural_SDE.fibonacci_state_detection import (
     EventType,
     detect_fibonacci_interactions,
 )
 
-FIB_RATIOS = [0.0, 0.236, 0.382, 0.500, 0.618, 0.786, 1.0]
 # Paper Section 3.2.1: interaction triggers within a +/-0.02 normalized band.
 PAPER_BAND = 0.02
 FSM_EVENT_LABELS = {

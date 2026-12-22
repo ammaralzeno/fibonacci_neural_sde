@@ -84,3 +84,24 @@ def gate_reward(mode: str, pi: torch.Tensor, beta: float, **options) -> torch.Te
 def balance_loss(pi: torch.Tensor) -> torch.Tensor:
     """L_bal = sum_k (pbar_k - 1/K)^2."""
     return torch.sum((pi.mean(dim=0) - 1.0 / pi.shape[-1]) ** 2)
+
+
+def gate_loss_terms(mode: str, pi: torch.Tensor, beta: float, balance_lambda: float, **options) -> dict:
+    """Every gate term of the loss, and the statistics logged with it, for probabilities ``pi`` of shape (B, K).
+
+    The runner minimises ``loss_sde - gate_reg_term + balance_term``. The remaining entries are for logging.
+    """
+    mean_entropy = categorical_entropy(pi).mean()
+    balance = balance_loss(pi)
+    pi_var = torch.var(pi, dim=0, unbiased=False)
+    return {
+        "gate_reg_term": gate_reward(mode, pi, beta, **options),
+        "balance_term": balance_lambda * balance,
+        "entropy_term": beta * mean_entropy,
+        "mean_entropy": mean_entropy,
+        "balance_loss": balance,
+        "pi_mean": pi.mean(dim=0),
+        "pi_var": pi_var,
+        "mean_pi_var": pi_var.mean(),
+        "beta": beta,
+    }

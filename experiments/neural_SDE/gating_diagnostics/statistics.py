@@ -3,9 +3,9 @@
 import numpy as np
 import pandas as pd
 
-EXPERTS = ("Bounce", "Break", "Hover")
-PROBS = ("p_bounce", "p_break", "p_hover")
-RATIOS = np.array([0, .236, .382, .5, .618, .786, 1.0], dtype=np.float32)
+from amgm.fibonacci import EXPERTS, FIB_RATIOS, PROBS  # noqa: F401  (EXPERTS is imported from here elsewhere)
+
+RATIOS = np.array(FIB_RATIOS, dtype=np.float32)
 
 
 def validate_probabilities(p):

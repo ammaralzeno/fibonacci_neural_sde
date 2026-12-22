@@ -4,17 +4,14 @@ from torchmetrics import MeanAbsoluteError
 
 from amgm import config as amgm_config
 from amgm.models.mlp_multi import NeuralSDEMoEMultiAsset
+from amgm.models.neural_SDE.gate_config import GATE_PRESETS
 
-REGIONAL_VARIANCE = {
-    "gate_reg_mode": "regional_variance", "entropy_beta": 7.0, "entropy_beta_min": 1.5,
-    "expert_balance_lambda": 2.0, "gate_temperature_max": 5.0, "gate_temperature_min": 0.5,
-    "gate_temperature_decay_steps": 800,
-}
-# MoE gate variants (top-level trainer_cfg overrides, plus model_cfg overrides under "model_cfg")
+# Variant name -> settings that differ from the baseline (settings of the network under "model_cfg")
 GATE_VARIANTS = {
     "baseline": {},
-    "regional_variance": REGIONAL_VARIANCE,
-    "regional_variance_features": {**REGIONAL_VARIANCE, "model_cfg": {"gate_inputs": "features"}},
+    "regional_variance": GATE_PRESETS["regional_variance"].overrides(),
+    "regional_variance_features": {**GATE_PRESETS["regional_variance"].overrides(),
+                                   "model_cfg": {"gate_inputs": "features"}},
 }
 
 

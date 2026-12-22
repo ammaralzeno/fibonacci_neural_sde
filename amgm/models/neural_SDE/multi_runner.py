@@ -2,7 +2,7 @@ import math
 
 import torch
 
-from amgm.models.neural_SDE.gate_regularizers import gate_reward, balance_loss as compute_balance_loss
+from amgm.models.neural_SDE.gate_regularizers import gate_loss_terms
 from amgm.models.neural_SDE.runner import NeuralSDERunner
 
 
@@ -54,24 +54,14 @@ class MultiAssetNeuralSDERunner(NeuralSDERunner):
         mu, chol_sigma, pi = self.forward(x_window, f_t)
         sde_loss = self._step_nll(x_t, x_tp1, mu, chol_sigma)
 
-        # Same MoE regularizers as the baseline, on gates flattened over assets
-        pi_flat = pi.reshape(-1, pi.shape[-1])
-
-        entropy_per_sample = -torch.sum(pi_flat * torch.log(pi_flat + 1e-8), dim=-1)
-        mean_entropy = torch.mean(entropy_per_sample)
-
-        f_m = torch.mean(pi_flat, dim=0)
-        balance_loss = compute_balance_loss(pi_flat)
-        pi_var_per_expert = torch.var(pi_flat, dim=0, unbiased=False)
-        mean_pi_var = torch.mean(pi_var_per_expert)
+        # Same gate terms as the single-asset model, with one row per asset and window
         beta = self.entropy_beta if entropy_beta is None else float(entropy_beta)
-        entropy_term = beta * mean_entropy
-        balance_term = self.expert_balance_lambda * balance_loss
-
-        gate_reg_term = gate_reward(
-            self.gate_reg_mode, pi_flat, beta, adaptive_entropy_clip=self.adaptive_entropy_clip
+        gate = gate_loss_terms(
+            self.gate_reg_mode, pi.reshape(-1, pi.shape[-1]), beta, self.expert_balance_lambda,
+            adaptive_entropy_clip=self.adaptive_entropy_clip,
         )
-        loss = sde_loss - gate_reg_term + balance_term
+        # The reward is subtracted because it is maximised
+        loss = sde_loss - gate["gate_reg_term"] + gate["balance_term"]
 
         x_tp1_pred = x_t + mu * self.default_dt     # mean prediction for x_tp1
         sigma = chol_sigma.diagonal(dim1=-2, dim2=-1)  # per-asset vols, (batch, N)
@@ -79,15 +69,7 @@ class MultiAssetNeuralSDERunner(NeuralSDERunner):
         return {
             "loss": loss,
             "sde_loss": sde_loss,
-            "gate_reg_term": gate_reg_term,
-            "entropy_term": entropy_term,
-            "balance_term": balance_term,
-            "mean_entropy": mean_entropy,
-            "balance_loss": balance_loss,
-            "mean_pi_var": mean_pi_var,
-            "pi_mean": f_m,
-            "pi_var": pi_var_per_expert,
-            "beta": beta,
+            **gate,
             "x_window": x_window,
             "features": f_t,
             "x_t": x_t,

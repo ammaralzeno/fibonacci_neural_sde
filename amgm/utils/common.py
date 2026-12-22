@@ -6,6 +6,8 @@ import torch
 from numba import njit
 import logging
 
+from amgm.fibonacci import FIB_RATIOS
+
 def calculate_fibLevels(price_window):
     """Calculate Fibonacci levels using a single price window.
 
@@ -21,11 +23,7 @@ def calculate_fibLevels(price_window):
     fib_levels = np.concatenate(
         [
             min_price,
-            min_price + 0.236 * delta,
-            min_price + 0.382 * delta,
-            min_price + 0.500 * delta,
-            min_price + 0.618 * delta,
-            min_price + 0.786 * delta,
+            *(min_price + ratio * delta for ratio in FIB_RATIOS[1:-1]),
             max_price,
         ],
         axis=1,
@@ -68,7 +66,7 @@ def calculate_fibLevels_multi_window(price_windows):
     
     # 6. Calculate Fibonacci levels
     delta = np.maximum(max_price - min_price, 1e-8)
-    ratios = np.array([0.0, 0.236, 0.382, 0.500, 0.618, 0.786, 1.0], dtype=np.float32)
+    ratios = np.array(FIB_RATIOS, dtype=np.float32)
     
     return (min_price + delta * ratios).astype(np.float32), delta
 

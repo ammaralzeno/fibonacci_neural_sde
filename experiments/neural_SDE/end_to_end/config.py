@@ -1,26 +1,14 @@
 """Experiment settings, kept separate from model and classifier logic."""
 from copy import deepcopy
 
+from amgm.models.neural_SDE.gate_config import GATE_PRESETS
 
-REGIONAL_VARIANCE = {
-    "gate_reg_mode": "regional_variance", "entropy_beta": 7.,
-    "entropy_beta_min": 1.5, "expert_balance_lambda": 2.,
-    "gate_temperature_max": 5., "gate_temperature_min": .5,
-    "gate_temperature_decay_steps": 800,
-}
 
 GATE_INPUT_VARIANTS = {
-    "baseline_gate_features": {"model_cfg.gate_inputs": "features"},
-    "regional_variance_gate_features": {
-        **REGIONAL_VARIANCE, "comparison_baseline": "regional_variance", "model_cfg.gate_inputs": "features",
-    },
-    "regional_variance_vol_only": {
-        **REGIONAL_VARIANCE, "comparison_baseline": "regional_variance", "model_cfg.gate_inputs": "features",
-        "model_cfg.gate_feature_set": "vol_only",
-    },
-    "regional_variance_h_plus_features": {
-        **REGIONAL_VARIANCE, "comparison_baseline": "regional_variance", "model_cfg.gate_inputs": "h+features",
-    },
+    "baseline_gate_features": GATE_PRESETS["baseline_gate_features"].overrides(),
+    **{name: {**GATE_PRESETS[name].overrides(), "comparison_baseline": "regional_variance"}
+       for name in ("regional_variance_gate_features", "regional_variance_vol_only",
+                    "regional_variance_h_plus_features")},
 }
 
 
@@ -43,12 +31,8 @@ DEFAULTS = {
     "synthetic_shares": [0, .25, .5, .75, 1],
     "classifier_samples": 21000, "bootstrap_samples": 1000,
     "variants": {
-        "baseline": {},
-        "adaptive_entropy": {"gate_reg_mode": "adaptive_entropy"},
-        "temperature": {"gate_temperature_max": 5., "gate_temperature_min": .5,
-                        "gate_temperature_decay_steps": 800},
-        "regional_variance": REGIONAL_VARIANCE,
-        "mutual_info": {"gate_reg_mode": "mutual_info", "expert_balance_lambda": .1},
+        **{name: GATE_PRESETS[name].overrides() for name in
+           ("baseline", "adaptive_entropy", "temperature", "regional_variance", "mutual_info")},
         **GATE_INPUT_VARIANTS,
         "MLP": {"architecture": "MLP"},
         "PatchTST": {"architecture": "PatchTST"},
