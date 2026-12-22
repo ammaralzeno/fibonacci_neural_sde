@@ -66,3 +66,11 @@ def test_origins(panel, cfg):
 
 
 test_origins.__test__ = False  # not a pytest test
+
+
+def other_windows(panel, origin):
+    """Real windows as long as the future of origin that do not overlap it, shape (windows, horizon + 1, N)."""
+    steps = len(origin.future) - 1
+    position = int(np.searchsorted(panel.dates, origin.date))
+    starts = [s for s in range(position % steps, len(panel.dates) - steps, steps) if s != position]
+    return panel.prices[np.add.outer(np.array(starts, dtype=int), np.arange(steps + 1))]

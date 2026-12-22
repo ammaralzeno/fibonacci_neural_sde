@@ -95,6 +95,9 @@ def test_run_reuses_finished_work_and_separates_settings(panel, tmp_path, monkey
     run = Run(cfg, panel, tmp_path).rollouts()
     saved = {(name, o.date): run.load(name, 1, o).prices for name in cfg.generators for o in run.origins}
     assert {p.name for p in run.folder.iterdir()} == {"config.json", "manifest.json", "models", "paths"}
+    table, curves = run.evaluate(), run.autocorrelations()
+    assert len(pd.read_csv(run.folder / "metrics.csv")) == len(table) > 0
+    assert len(pd.read_csv(run.folder / "autocorrelations.csv")) == len(curves) > 0
     monkeypatch.setattr("experiments.research.runs.build", lambda *a: pytest.fail("work was repeated"))
     again = Run(cfg, panel, tmp_path).rollouts()
     for (name, date), prices in saved.items():

@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "ipykernel", "nbconvert"]
 
 [project.urls]
 "git" = "https://github.com/banque-nouveau/asset_management"
