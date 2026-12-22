@@ -7,6 +7,7 @@ Only the analysis-specific settings (seeds, test sets, Monte Carlo budget, outpu
 from copy import deepcopy
 from pathlib import Path
 
+from amgm.fibonacci import EVENT_TO_EXPERT, EXPERTS, PROBS  # noqa: F401
 from experiments.neural_SDE.end_to_end.config import GATE_INPUT_VARIANTS, configuration
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -38,11 +39,9 @@ DESCRIPTIONS = {
 # Categorical slots 1-2 of the validated reference palette (variants never share a chart with Fibonacci lines).
 VARIANT_COLORS = {"baseline": "#257de0", "regional_variance_gate_features": "#f47230",
                   "vasicek": "#6a4ce2", "gbm": "#8c8c8c", "real": "#191919"}
-EXPERTS = ("Bounce", "Break", "Hover")
-PROBS = ("p_bounce", "p_break", "p_hover")
 # Validated all-pairs (CVD dE >= 10, normal-vision dE >= 21) and distinct from the rollout-panel colours.
 EXPERT_COLORS = {"Bounce": "#ec4647", "Break": "#f2a600", "Hover": "#00b894"}
-FSM_TO_EXPERT = {"pullback": "Bounce", "breakout": "Break", "hover": "Hover"}
+FSM_TO_EXPERT = EVENT_TO_EXPERT
 # Colours of Statistical_comparison.ipynb's rollout figure, kept for familiarity.
 PATH_COLORS = {"history": "#191919", "synthetic": "#257de0", "random": "#6a4ce2", "original": "#008a17",
                "fib": "#f47230", "start": "#191919"}

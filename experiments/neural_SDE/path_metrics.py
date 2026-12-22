@@ -8,11 +8,11 @@ import numpy as np
 from scipy.spatial.distance import jensenshannon
 from scipy.stats import ks_2samp
 
-from amgm.models.neural_SDE.gate_features import FIB_RATIOS
+from amgm.fibonacci import EVENT_TO_EXPERT, FIB_RATIOS
 from experiments.neural_SDE.fibonacci_state_detection import EventType, detect_fibonacci_interactions
 
 VASICEK_KAPPA, VASICEK_MU, VASICEK_SIGMA, VASICEK_DT = 0.015, 0.50, 0.015, 1.0
-EVENTS = {"Bounce": EventType.PULLBACK, "Break": EventType.BREAKOUT, "Hover": EventType.HOVER}
+EVENTS = {expert: EventType(event) for event, expert in EVENT_TO_EXPERT.items()}
 FIB_LEVELS = np.asarray(FIB_RATIOS)  # levels of a path normalized by its history min and range
 
 

@@ -42,7 +42,8 @@ from typing import Callable
 
 import torch
 
-FIB_RATIOS = (0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0)
+from amgm.fibonacci import FIB_RATIOS
+
 VELOCITY_LAGS = (1, 5, 10)
 GATE_INPUT_MODES = ("h", "features", "h+features")
 
