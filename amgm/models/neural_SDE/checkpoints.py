@@ -35,11 +35,10 @@ def _current_names(state_dict):
     return renamed
 
 
-def load_runner(path, restore_temperature=True):
-    """Return ``(runner, checkpoint)`` in evaluation mode, for the single-asset and the joint model.
+def load_runner(path):
+    """Return ``(runner, checkpoint)`` in evaluation mode, at the trained gate temperature.
 
-    ``restore_temperature=False`` samples the gate at temperature 1 whatever the training used. It only exists
-    to reproduce results from before the shared loader.
+    Works for the single-asset and the joint model.
     """
     checkpoint = read_checkpoint(path)
     params = checkpoint.get("hyper_parameters")
@@ -49,6 +48,5 @@ def load_runner(path, restore_temperature=True):
     joint = "n_assets" in params["model_cfg"]
     runner = (MultiAssetNeuralSDERunner if joint else NeuralSDERunner)(**params)
     runner.load_state_dict(_current_names(checkpoint["state_dict"]), strict=True)
-    if restore_temperature:
-        runner.on_load_checkpoint(checkpoint)
+    runner.on_load_checkpoint(checkpoint)
     return runner.eval(), checkpoint
