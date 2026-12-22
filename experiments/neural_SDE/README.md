@@ -27,9 +27,13 @@ See the top-level `README.md` for setup, generated artifacts, available CLI opti
 The feature sets live in `amgm/models/neural_SDE/gate_features.py` (`GATE_FEATURE_SETS`). They are computed inside the model from the normalised window, so training, generation and the gating diagnostics all see identical inputs.
 
 - `price_v1` has 14 features: distances to the 7 levels in volatility units, an approach indicator, 1/5/10-day velocity, `log(σ20/σ60)`, log range/vol, and days in the ±0.02 zone.
-- `vol_only` is the volatility-only ablation.
+- `vol_only` and `levels_only` keep one group of these features. `no_levels`, `no_approach`, `no_velocity`, `no_volatility` and `no_dwell` leave one group out.
 
 To add a feature set, write a function `(x_hist, **options) -> (B, G)` and register it with its column names and minimum lookback. Then select it with `model_cfg.gate_feature_set`. `model_cfg.gate_feature_options` passes keyword arguments such as `clip` or `zone_tol`.
+
+Named combinations of gate inputs, regulariser, temperature and balance are in `GATE_PRESETS` in `amgm/models/neural_SDE/gate_config.py`. The single-asset and the joint experiments both take their variants from it, so add new ones there. `GATE_PRESETS[name].apply(trainer_cfg)` applies a preset to either model's configuration.
+
+To load a trained model, use `load_runner(path)` from `amgm/models/neural_SDE/checkpoints.py`. It handles both models and restores the trained gate temperature.
 
 Benchmark variants use the same dotted overrides as the regularisers, for example `{"model_cfg.gate_inputs": "features"}`. See the "Gate-input variants" cell in `gate_collapse_benchmark.ipynb`.
 
