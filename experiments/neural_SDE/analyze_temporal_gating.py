@@ -27,10 +27,10 @@ def main(argv=None):
         parser.error("Provide --analysis-run and a positive --paths-per-origin")
     if not all((args.analysis_run / name).is_file() for name in ("manifest.json", "segments.csv", "real_gates.csv")):
         parser.error("--analysis-run must be a completed analyze_gating output with manifest.json, segments.csv and real_gates.csv")
-    # This existing module initializes Torch thread settings. Import it only in
-    # this standalone process, before inference; library metrics have no such side effects.
+    from amgm.utils.threads import configure_threads
     from experiments.neural_SDE.generate_samples import _rollout_sde
     from experiments.neural_SDE.gating_diagnostics.temporal import run_temporal
+    configure_threads()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     root = args.output_dir or Path("Results/gating_diagnostics") / f"temporal_seed{args.seed}_{stamp}"
     report = run_temporal(args.analysis_run, root, _rollout_sde, args.paths_per_origin, args.seed, args.data_path)

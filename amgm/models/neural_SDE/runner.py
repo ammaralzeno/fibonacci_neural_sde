@@ -3,7 +3,7 @@ import torch
 from amgm.utils import instantiate, normalize_hparams
 import torch.nn.functional as F
 import math
-from amgm.models.neural_SDE.gate_regularizers import gate_reward, balance_loss as compute_balance_loss
+from amgm.models.neural_SDE.gate_regularizers import gate_loss_terms
 
 
 class EntropyBetaScheduler:
@@ -187,49 +187,20 @@ class NeuralSDERunner(LightningModule):
         mu, sigma, pi = self.forward(x_window, f_t)
         sde_loss = self._step_nll(x_t, x_tp1, mu, sigma)
 
-        # Calculate standard Categorical Entropy for logging: H(pi) = - \sum pi_i * log(pi_i + eps)
-        entropy_per_sample = -torch.sum(
-            pi * torch.log(pi + 1e-8), dim=-1
-        )  # shape: (batch_size,)
-        mean_entropy = torch.mean(entropy_per_sample)
-
-        # pi shape: (batch_size, 3)
-        f_m = torch.mean(
-            pi, dim=0
-        )  # Average utilization of each expert across the batch
         beta = self.entropy_beta if entropy_beta is None else float(entropy_beta)
-
-        # Dynamic gating reward dispatch based on config mode
-        gate_reg_term = gate_reward(
-            self.gate_reg_mode, pi, beta,
-            adaptive_entropy_clip=self.adaptive_entropy_clip
+        gate = gate_loss_terms(
+            self.gate_reg_mode, pi, beta, self.expert_balance_lambda,
+            adaptive_entropy_clip=self.adaptive_entropy_clip,
         )
-        
-        balance_loss = compute_balance_loss(pi)
-        balance_term = self.expert_balance_lambda * balance_loss
-
-        # We subtract gate_reg_term to maximize the reward
-        loss = sde_loss - gate_reg_term + balance_term
-
-        # Re-compute these strictly for backwards-compatible logging
-        entropy_term = beta * mean_entropy
-        pi_var_per_expert = torch.var(pi, dim=0, unbiased=False)
-        mean_pi_var = torch.mean(pi_var_per_expert)
+        # The reward is subtracted because it is maximised
+        loss = sde_loss - gate["gate_reg_term"] + gate["balance_term"]
 
         x_tp1_pred = x_t + mu * self.default_dt  # mean prediction for x_tp1
 
         return {
             "loss": loss,
             "sde_loss": sde_loss,
-            "gate_reg_term": gate_reg_term,
-            "entropy_term": entropy_term,
-            "balance_term": balance_term,
-            "mean_entropy": mean_entropy,
-            "balance_loss": balance_loss,
-            "mean_pi_var": mean_pi_var,
-            "pi_mean": f_m,
-            "pi_var": pi_var_per_expert,
-            "beta": beta,
+            **gate,
             "x_window": x_window,
             "features": f_t,
             "x_t": x_t,

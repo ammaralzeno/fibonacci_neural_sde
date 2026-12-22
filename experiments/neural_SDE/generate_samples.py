@@ -10,20 +10,12 @@ import matplotlib.pyplot as plt
 import time
 
 from amgm.data.neural_SDE import NeuralSDEDataset
-from amgm.models.neural_SDE.runner import NeuralSDERunner
+from amgm.models.neural_SDE.checkpoints import load_runner
 import amgm.utils.common as common
 from amgm import config as amgm_config
 import amgm.utils.myplot as myplot
 from amgm.data.loading import load_sebx_am_data
-
-# For parallel run is necessary otherwise, torch will overload each vCPU
-# torch.set_num_threads(1)          # limit PyTorch to 1 thread for intra-op parallelism
-# torch.set_num_interop_threads(1)  # limit inter-op parallelism to 1 thread
-try:
-    torch.set_num_threads(16)
-    torch.set_num_interop_threads(2)
-except RuntimeError:
-    pass
+from amgm.utils.threads import configure_threads
 
 
 def _resolve_seed(seed_value):
@@ -33,43 +25,8 @@ def _resolve_seed(seed_value):
 
 
 def _load_model_checkpoint(checkpoint_path):
-    """Load a runner, including legacy MoE checkpoints using `backbone`."""
-    checkpoint_path = str(Path(checkpoint_path).expanduser())
-    checkpoint = torch.load(
-        checkpoint_path,
-        map_location="cpu",
-        weights_only=False,
-    )
-    hparams = checkpoint.get("hyper_parameters")
-    hparams = dict(hparams)
-    hparams["compile_model"] = False
-    if not isinstance(hparams, dict):
-        raise RuntimeError("Cannot load checkpoint without hyper_parameters.")
-
-    model = NeuralSDERunner(**hparams)
-    state_dict = checkpoint.get("state_dict", {})
-    if not isinstance(state_dict, dict):
-        raise RuntimeError("Checkpoint state_dict is missing or invalid.")
-
-    migrated_state = {}
-    for key, value in state_dict.items():
-        migrated_key = key
-        if migrated_key.startswith("model._orig_mod."):
-            migrated_key = migrated_key.replace("model._orig_mod.", "model.", 1)
-        if migrated_key.startswith("model.backbone."):
-            migrated_key = migrated_key.replace("model.backbone.", "model.encoder.", 1)
-        migrated_state[migrated_key] = value
-
-    model.load_state_dict(migrated_state, strict=True)
-    if any(key.startswith("model._orig_mod.") for key in state_dict):
-        logging.warning(
-            "Loaded compiled checkpoint after stripping model._orig_mod.* prefixes."
-        )
-    if any(key.startswith("model.backbone.") for key in state_dict):
-        logging.warning(
-            "Loaded legacy MoE checkpoint after migrating model.backbone.* keys to model.encoder.*."
-        )
-    return model
+    # Known error, kept until the separate fix: the gate is sampled at temperature 1, not as trained.
+    return load_runner(checkpoint_path, restore_temperature=False)[0]
 
 
 def _build_dataset(dset_cfg, seed, batch_size):
@@ -896,6 +853,7 @@ def main(
 
 
 if __name__ == "__main__":
+    configure_threads()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(name)s | %(levelname)s | %(message)s",

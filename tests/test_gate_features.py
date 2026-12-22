@@ -3,7 +3,7 @@ import pytest
 import torch
 
 from amgm.models.neural_SDE.gate_features import (
-    FIB_RATIOS, GATE_FEATURE_SETS, PRICE_V1_NAMES, compute_gate_features, gate_feature_names,
+    FIB_RATIOS, GATE_FEATURE_SETS, PRICE_V1_GROUPS, PRICE_V1_NAMES, compute_gate_features, gate_feature_names,
 )
 
 W = 252
@@ -26,6 +26,20 @@ def test_shapes_names_and_finite(name):
     g = compute_gate_features(name, normalise(gbm()))
     assert g.shape == (64, len(gate_feature_names(name)))
     assert torch.isfinite(g).all()
+
+
+def test_feature_groups_partition_price_v1():
+    assert sorted(sum(PRICE_V1_GROUPS.values(), ())) == sorted(PRICE_V1_NAMES)
+
+
+@pytest.mark.parametrize("name", ["vol_only", "levels_only", *(f"no_{group}" for group in PRICE_V1_GROUPS)])
+def test_feature_subsets_are_columns_of_price_v1(name):
+    x = normalise(gbm(batch=8))
+    columns = [COL[feature] for feature in gate_feature_names(name)]
+    assert columns == sorted(columns)
+    torch.testing.assert_close(compute_gate_features(name, x), compute_gate_features("price_v1", x)[:, columns])
+    if name.startswith("no_"):
+        assert set(PRICE_V1_NAMES) - set(gate_feature_names(name)) == set(PRICE_V1_GROUPS[name[3:]])
 
 
 def test_unknown_set_and_short_window_raise():

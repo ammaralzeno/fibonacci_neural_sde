@@ -5,11 +5,12 @@ import pandas as pd
 from .artifacts import csv_chunks, read_csv
 from scipy.spatial.distance import jensenshannon
 
+from amgm.fibonacci import EVENT_TO_EXPERT
 from experiments.neural_SDE.fibonacci_state_detection import detect_fibonacci_interactions
 from experiments.neural_SDE.gating_diagnostics.statistics import RATIOS, PROBS
 from experiments.neural_SDE.gating_diagnostics.temporal_statistics import trajectory_metrics
 
-EVENTS = {"pullback": "Bounce", "breakout": "Break", "hover": "Hover"}
+EVENTS = EVENT_TO_EXPERT
 
 
 def price_metrics(prices):

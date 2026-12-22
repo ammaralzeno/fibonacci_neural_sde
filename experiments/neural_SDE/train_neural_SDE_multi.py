@@ -16,6 +16,7 @@ from amgm import config as amgm_config
 from amgm.data.neural_SDE_multi import MultiAssetNeuralSDEDataset, SyntheticCorrelatedGBMDataset
 from amgm.models.neural_SDE.multi_runner import MultiAssetNeuralSDERunner
 import amgm.utils.common as common
+from amgm.utils.threads import configure_threads
 from experiments.neural_SDE.train_neural_SDE import _resolve_seed, _format_validation_metrics
 
 
@@ -140,6 +141,7 @@ def main(trainer_cfg, model_type):
     return val_metrics, predictions
 
 if __name__ == "__main__":
+    configure_threads()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(name)s | %(levelname)s | %(message)s"
