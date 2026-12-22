@@ -1,8 +1,11 @@
 import numpy as np
+import pytest
+from scipy.stats import wasserstein_distance
 
 from experiments.neural_SDE.path_metrics import (
-    conditional_stats, correlation_error, cross_correlation, fib_distance, fib_event_counts, js_distance,
-    lag1_autocorr, max_drawdown, simple_returns, simulate_vasicek, tail_dependence,
+    autocorrelation, conditional_stats, correlation_error, cross_correlation, excess_kurtosis, fib_distance,
+    fib_event_counts, js_distance, lag1_autocorr, log_returns, max_drawdown, rmse, simple_returns, simulate_vasicek,
+    skewness, tail_dependence, wasserstein,
 )
 
 
@@ -14,6 +17,35 @@ def test_returns_and_drawdown():
 
 def test_lag1_autocorr_alternating():
     assert lag1_autocorr(np.array([1.0, -1.0] * 50)) < -0.95
+
+
+def test_autocorrelation_of_a_known_process():
+    rng = np.random.default_rng(0)
+    x = np.zeros((40, 5000))
+    for t in range(1, x.shape[1]):
+        x[:, t] = 0.6 * x[:, t - 1] + rng.standard_normal(len(x))
+    acf = autocorrelation(x, 5)
+    assert acf.shape == (40, 5)
+    np.testing.assert_allclose(acf.mean(0), 0.6 ** np.arange(1, 6), atol=0.01)
+    np.testing.assert_array_equal(acf[:, 0], lag1_autocorr(x))
+    assert rmse(np.array([1.0, 3.0]), np.array([1.0, 1.0])) == np.sqrt(2)
+
+
+def test_moments_of_known_distributions():
+    rng = np.random.default_rng(0)
+    normal, exponential = rng.standard_normal((2, 200_000)), rng.exponential(size=200_000)
+    np.testing.assert_allclose([skewness(normal), excess_kurtosis(normal)], 0, atol=0.05)
+    np.testing.assert_allclose([skewness(exponential), excess_kurtosis(exponential)], [2, 6], rtol=0.1)
+    np.testing.assert_allclose(log_returns(np.exp([[0.0, 0.1, -0.2]])), [[0.1, -0.3]])
+
+
+def test_wasserstein_is_computed_per_path():
+    rng = np.random.default_rng(0)
+    paths, real = rng.standard_normal((3, 250)), rng.standard_normal(250)
+    np.testing.assert_allclose(wasserstein(paths, real), [wasserstein_distance(path, real) for path in paths])
+    np.testing.assert_allclose(wasserstein(real[::-1] + 0.5, real), 0.5)
+    with pytest.raises(ValueError, match="same length"):
+        wasserstein(paths, real[:-1])
 
 
 def test_js_distance():

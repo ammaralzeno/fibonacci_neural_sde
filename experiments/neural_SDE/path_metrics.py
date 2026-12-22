@@ -6,7 +6,7 @@ the cross-asset metrics extend them to (paths, time, assets) arrays.
 
 import numpy as np
 from scipy.spatial.distance import jensenshannon
-from scipy.stats import ks_2samp
+from scipy.stats import ks_2samp, kurtosis, skew
 
 from amgm.fibonacci import EVENT_TO_EXPERT, FIB_RATIOS
 from experiments.neural_SDE.fibonacci_state_detection import EventType, detect_fibonacci_interactions
@@ -21,16 +21,49 @@ def simple_returns(prices):
     return prices[..., 1:] / prices[..., :-1] - 1.0
 
 
+def log_returns(prices):
+    """Daily log returns log(P_t / P_{t-1}) along the last axis."""
+    return np.diff(np.log(prices), axis=-1)
+
+
+def skewness(x):
+    """Sample skewness along the last axis; 0 for a normal distribution."""
+    return skew(x, axis=-1)
+
+
+def excess_kurtosis(x):
+    """Sample kurtosis minus 3 along the last axis; 0 for a normal distribution."""
+    return kurtosis(x, axis=-1)
+
+
+def wasserstein(x, reference):
+    """Wasserstein-1 distance along the last axis between equally long samples, in the units of the data."""
+    if x.shape[-1] != reference.shape[-1]:
+        raise ValueError(f"Samples need the same length, got {x.shape[-1]} and {reference.shape[-1]}")
+    return np.abs(np.sort(x, axis=-1) - np.sort(reference, axis=-1)).mean(axis=-1)
+
+
 def max_drawdown(prices):
     """Largest peak-to-trough loss as a positive fraction along the last axis."""
     peak = np.maximum.accumulate(prices, axis=-1)
     return ((peak - prices) / peak).max(axis=-1)
 
 
+def autocorrelation(x, max_lag=20):
+    """Autocorrelation at lags 1 to max_lag along the last axis; returns shape (..., max_lag)."""
+    x = x - x.mean(axis=-1, keepdims=True)
+    variance = np.maximum((x**2).sum(axis=-1), 1e-12)
+    return np.stack([(x[..., lag:] * x[..., :-lag]).sum(axis=-1) / variance for lag in range(1, max_lag + 1)], axis=-1)
+
+
 def lag1_autocorr(x):
     """Lag-1 autocorrelation along the last axis."""
-    x = x - x.mean(axis=-1, keepdims=True)
-    return (x[..., 1:] * x[..., :-1]).sum(axis=-1) / np.maximum((x**2).sum(axis=-1), 1e-12)
+    return autocorrelation(x, 1)[..., 0]
+
+
+def rmse(a, b):
+    """Root mean squared difference along the last axis."""
+    return np.sqrt(((a - b) ** 2).mean(axis=-1))
 
 
 def simulate_vasicek(x0, n_steps, rng):
