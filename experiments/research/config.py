@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from amgm.models.neural_SDE.gate_config import GATE_PRESETS
 from experiments.neural_SDE.run_exp3_multi import PORTFOLIOS  # noqa: F401  (part of this module's interface)
@@ -69,3 +69,8 @@ class ExperimentConfig:
         """Short hash of every setting except the name; identifies the run folder."""
         settings = {k: v for k, v in self.to_dict().items() if k != "name"}
         return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def quick(cfg):
+    """The same experiment in about a minute, to check that it runs. Its numbers mean nothing."""
+    return replace(cfg, universe=cfg.universe[:2], seeds=cfg.seeds[:1], n_paths=50, max_origins=1)

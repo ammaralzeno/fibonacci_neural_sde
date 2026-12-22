@@ -29,6 +29,7 @@ pip install -e .
 
 - `amgm/`: core package code, data loaders, models, and utilities.
 - `experiments/`: runnable experiment scripts and experiment-specific configs.
+  - [`experiments/research/`](experiments/research/README.md): shared base and notebooks for the paper's experiments, with instructions for adding a generator, metric or experiment.
 - `Data/`: input datasets and generated synthetic artifacts.
 - `Results`: example visualization results of neural SDE model.
 - `workspace/`: training outputs, logs, and checkpoints.

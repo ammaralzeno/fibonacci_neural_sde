@@ -17,6 +17,7 @@ from amgm import config as amgm_config
 from experiments.neural_SDE.gating_diagnostics.collection import write_manifest
 from experiments.neural_SDE.gating_diagnostics.temporal import origin_seed
 from experiments.research.data import load_panel, split, test_origins
+from experiments.research.evaluation import METRICS, autocorrelations, evaluate
 from experiments.research.generators import GENERATORS, Rollout, build
 
 log = logging.getLogger(__name__)
@@ -97,3 +98,15 @@ class Run:
         """The saved Rollout of one generator, seed and Origin."""
         with np.load(self._path_file(generator, seed, origin)) as saved:
             return Rollout(saved["prices"], saved["gates"] if "gates" in saved.files else None)
+
+    def evaluate(self, metrics=tuple(METRICS)):
+        """Compare the saved paths with the real ones; see evaluation.evaluate. Also written to metrics.csv."""
+        table = evaluate(self, metrics)
+        table.to_csv(self.folder / "metrics.csv", index=False)
+        return table
+
+    def autocorrelations(self):
+        """The curves behind the acf_* metrics. Also written to autocorrelations.csv."""
+        table = autocorrelations(self)
+        table.to_csv(self.folder / "autocorrelations.csv", index=False)
+        return table
