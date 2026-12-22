@@ -16,6 +16,7 @@ from lightning.pytorch.loggers import CSVLogger
 from torch.utils.data import DataLoader
 
 from amgm.models.mlp import NeuralSDEMoE, NeuralSDEMLP, PatchNeuralSDETransformer
+from amgm.models.neural_SDE.checkpoints import load_runner
 from amgm.models.neural_SDE.runner import NeuralSDERunner
 from amgm.models.linear_trend.runner import LinearTrendRunner
 from amgm.utils.common import sanity_check_path
@@ -137,13 +138,7 @@ def train_generator(root, cfg, variant, seed, train, validation):
 
 
 def load_generator(path):
-    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
-    params = dict(checkpoint["hyper_parameters"], compile_model=False)
-    runner = NeuralSDERunner(**params)
-    runner.load_state_dict(checkpoint["state_dict"], strict=True)
-    # Restore the existing saved schedule; no change to the gate or its schedule formula.
-    runner.on_load_checkpoint(checkpoint)
-    return runner.eval()
+    return load_runner(path)[0]
 
 
 class ExpertObserver:
@@ -298,7 +293,8 @@ def run(root, cfg, resume=False, preflight=False):
     root.mkdir(parents=True, exist_ok=True)
     source_paths = ["amgm/models/mlp.py", "amgm/models/neural_SDE/runner.py",
                     "amgm/models/neural_SDE/gate_features.py",
-                    "amgm/models/neural_SDE/gate_regularizers.py", "amgm/data/linear_trend.py",
+                    "amgm/models/neural_SDE/gate_regularizers.py", "amgm/models/neural_SDE/gate_config.py",
+                    "amgm/models/neural_SDE/checkpoints.py", "amgm/fibonacci.py", "amgm/data/linear_trend.py",
                     "amgm/models/linear_trend/runner.py", "experiments/neural_SDE/generate_samples.py",
                     "experiments/neural_SDE/fibonacci_state_detection.py"]
     source_paths += [str(p) for p in Path(__file__).parent.glob("*.py")]

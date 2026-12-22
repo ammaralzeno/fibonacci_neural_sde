@@ -12,25 +12,15 @@ from lightning import seed_everything
 
 from amgm import config as amgm_config
 from amgm.data.neural_SDE_multi import MultiAssetNeuralSDEDataset, _fib_features_multi
-from amgm.models.neural_SDE.multi_runner import MultiAssetNeuralSDERunner
+from amgm.models.neural_SDE.checkpoints import load_runner
 import amgm.utils.common as common
 from amgm.utils.threads import configure_threads
 from experiments.neural_SDE.train_neural_SDE import _resolve_seed
 
 
 def _load_multi_checkpoint(checkpoint_path):
-    """Load a MultiAssetNeuralSDERunner checkpoint (never torch.compile'd)."""
-    checkpoint_path = str(Path(checkpoint_path).expanduser())
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    hparams = checkpoint.get("hyper_parameters")
-    if not isinstance(hparams, dict):
-        raise RuntimeError("Cannot load checkpoint without hyper_parameters.")
-
-    hparams = dict(hparams)
-    hparams["compile_model"] = False
-    model = MultiAssetNeuralSDERunner(**hparams)
-    model.load_state_dict(checkpoint["state_dict"], strict=True)
-    return model
+    # Known error, kept until the separate fix: the gate is sampled at temperature 1, not as trained.
+    return load_runner(checkpoint_path, restore_temperature=False)[0]
 
 
 def _compute_min_range_multi(x_window):

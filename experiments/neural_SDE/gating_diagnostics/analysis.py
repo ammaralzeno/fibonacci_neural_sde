@@ -2,15 +2,14 @@
 
 import hashlib
 import json
-import pickle
-import types
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
 
-from amgm.models.neural_SDE.runner import NeuralSDERunner
+from amgm.fibonacci import EVENT_TO_EXPERT
+from amgm.models.neural_SDE.checkpoints import load_runner
 from amgm.models.mlp import NeuralSDEMoE
 from amgm.models.neural_SDE.gate_features import compute_gate_features, get_gate_feature_set
 from experiments.neural_SDE.fibonacci_state_detection import detect_fibonacci_interactions
@@ -20,7 +19,7 @@ from .statistics import PROBS, RATIOS, window_features, validate_probabilities, 
 # Exported for every checkpoint (legacy gates included) so probes can test whether
 # these inputs predict FSM events, and whether a feature-gated model uses them.
 EXPORT_GATE_FEATURES = "price_v1"
-EVENT_NAMES = {"pullback": "Bounce", "breakout": "Break", "hover": "Hover"}
+EVENT_NAMES = EVENT_TO_EXPERT
 EVENT_COLUMNS = ["segment_id", "issue_id", "origin_date", "event", "entry_index", "hover_index",
                  "exit_index", "confirmation_end_index", "output_index", "gate_index", "duration",
                  "fib_level", "pullback_stage", "selected_example", *PROBS,
@@ -28,33 +27,11 @@ EVENT_COLUMNS = ["segment_id", "issue_id", "origin_date", "event", "entry_index"
 
 
 def load_moe_checkpoint(path):
-    # Historical checkpoints contain concrete Linux paths. Translate only those
-    # pickle classes, without monkey-patching pathlib for the rest of the process.
-    class PortableUnpickler(pickle.Unpickler):
-        def find_class(self, module, name):
-            if module == "pathlib" and name in ("PosixPath", "WindowsPath"):
-                return Path
-            return super().find_class(module, name)
-
-    portable_pickle = types.ModuleType("portable_pickle")
-    portable_pickle.Unpickler = PortableUnpickler
-    portable_pickle.load = pickle.load
-    checkpoint = torch.load(path, map_location="cpu", weights_only=False,
-                            pickle_module=portable_pickle)
-    params = dict(checkpoint["hyper_parameters"])
-    params["compile_model"] = False  # Offline inference; preserves saved weights and arithmetic.
-    runner = NeuralSDERunner(**params)
+    """Load a single-asset MoE runner at its trained gate temperature."""
+    runner, checkpoint = load_runner(path)
     if not isinstance(runner.model, NeuralSDEMoE):
         raise ValueError("Gating diagnostics require a NeuralSDEMoE checkpoint")
-    state = {}
-    for key, value in checkpoint["state_dict"].items():
-        key = key.replace("model._orig_mod.", "model.", 1)
-        if key.startswith("model.backbone."):
-            key = key.replace("model.backbone.", "model.encoder.", 1)
-        state[key] = value
-    runner.load_state_dict(state, strict=True)
-    runner.on_load_checkpoint(checkpoint)
-    return runner.eval(), checkpoint
+    return runner, checkpoint
 
 
 def load_prices(path, issue_ids=None):
