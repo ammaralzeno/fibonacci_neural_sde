@@ -124,6 +124,8 @@ def compare(table, reference, samples=10000):
     for metric, group in differences.groupby("metric"):
         for name in group:
             values = group[name].dropna().to_numpy()
+            if not len(values):  # not a single valid path; see invalid_share
+                continue
             low, high = interval(values, rng, samples)
             rows.append(dict(metric=metric, generator=name, reference=reference, difference=values.mean(), low=low,
                              high=high, assets=len(values), p=sign_permutation(values, rng, samples)))

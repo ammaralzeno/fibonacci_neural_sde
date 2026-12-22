@@ -86,6 +86,8 @@ def test_comparison_is_paired_by_asset(table):
     assert set(result.index) == set(METRICS) and (result.generator == "vasicek").all() and (result.assets == 2).all()
     assert result.low["std"] > 0 and result.p["std"] > 0.3  # two assets can never give a small p-value
     assert (result.p_holm >= result.p).all()
+    without = table.assign(error=table.error.where(table.generator != "vasicek"))
+    assert compare(without, "gbm_train").empty  # a model without valid paths cannot be compared
     with pytest.raises(ValueError, match="reference"):
         compare(table, "nsde_full")
 

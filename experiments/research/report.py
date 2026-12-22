@@ -64,6 +64,12 @@ def _rows(ax, generators):
     ax.grid(axis="x")
 
 
+def _finished(fig):
+    """Hand the figure to the caller only: it can be shown and saved, and is not kept open by pyplot."""
+    plt.close(fig)
+    return fig
+
+
 def summary(table, column="error"):
     """One row per generator and one column per metric, averaged over assets, origins and seeds."""
     wide = _in_units(table).groupby(["generator", "metric"])[column].mean().unstack()
@@ -101,7 +107,7 @@ def plot_statistics(table, metrics=("mean", "std", "skewness", "excess_kurtosis"
             axes[i, 0].set_ylabel(asset, color=INK, fontweight="bold")
         fig.legend([real, dots], ["Real value in the test period", "Median and middle 90% of the paths"],
                    loc="outside upper left", ncols=2)
-    return fig
+    return _finished(fig)
 
 
 def plot_errors(table, metrics=("wasserstein", "acf_returns", "acf_absolute", "acf_squared")):
@@ -128,7 +134,7 @@ def plot_errors(table, metrics=("wasserstein", "acf_returns", "acf_absolute", "a
         if REAL in names:
             handles, labels = handles + [line], labels + ["Error of other real windows"]
         fig.legend(handles, labels, loc="outside upper left", ncols=3)
-    return fig
+    return _finished(fig)
 
 
 def plot_autocorrelations(curves):
@@ -158,7 +164,7 @@ def plot_autocorrelations(curves):
             ax.set_xlabel("Lag in days")
         fig.legend([real, generated], ["Real test period", "Mean of the generated paths"], loc="outside upper left",
                    ncols=2)
-    return fig
+    return _finished(fig)
 
 
 def export(run, figures=None, tables=None, folder=None):
