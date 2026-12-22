@@ -79,7 +79,5 @@ def settings(quick=False, run_name=None, seeds=(1, 2, 3)):
 
 
 def configure_torch(threads):
-    """Import the legacy generator first: it sets 16 threads at import time, then apply ours."""
-    import torch
-    from experiments.neural_SDE.generate_samples import _rollout_sde  # noqa: F401
-    torch.set_num_threads(threads)
+    from amgm.utils.threads import configure_threads
+    configure_threads(threads)

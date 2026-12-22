@@ -14,6 +14,7 @@ from amgm import config as amgm_config
 from amgm.data.neural_SDE_multi import MultiAssetNeuralSDEDataset, _fib_features_multi
 from amgm.models.neural_SDE.multi_runner import MultiAssetNeuralSDERunner
 import amgm.utils.common as common
+from amgm.utils.threads import configure_threads
 from experiments.neural_SDE.train_neural_SDE import _resolve_seed
 
 
@@ -314,6 +315,7 @@ def main_mc_multi_asset(
 
 
 if __name__ == "__main__":
+    configure_threads()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(name)s | %(levelname)s | %(message)s"

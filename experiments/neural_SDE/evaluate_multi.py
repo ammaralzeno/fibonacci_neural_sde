@@ -17,6 +17,7 @@ import torch
 
 import amgm.utils.common as common
 from amgm.data.neural_SDE_multi import MultiAssetNeuralSDEDataset
+from amgm.utils.threads import configure_threads
 from experiments.neural_SDE.compare_ablations_multi import EXP3_CONFIGS
 from experiments.neural_SDE.generate_samples_multi import (
     _load_multi_checkpoint, _rollout_sde_multi, _select_forecast_origins, fetch_original_future_multi,
@@ -164,6 +165,7 @@ def plot_figures(counts):
 
 
 if __name__ == "__main__":
+    configure_threads()
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--portfolios", nargs="*", default=list(PORTFOLIOS))

@@ -19,6 +19,8 @@ from amgm.models.mlp import NeuralSDEMoE, NeuralSDEMLP, PatchNeuralSDETransforme
 from amgm.models.neural_SDE.runner import NeuralSDERunner
 from amgm.models.linear_trend.runner import LinearTrendRunner
 from amgm.utils.common import sanity_check_path
+from amgm.utils.threads import configure_threads
+from experiments.neural_SDE.generate_samples import _rollout_sde
 from experiments.neural_SDE.trainer_cfg.neural_SDE.US_Stocks import get_trainer_cfg as sde_config
 from experiments.neural_SDE.trainer_cfg.classification.US_Stocks import get_trainer_cfg as classifier_config
 from experiments.neural_SDE.gating_diagnostics.collection import GatingDiagnostics, write_manifest
@@ -186,8 +188,6 @@ def generate_origin(runner, origin, count, seed, output):
     if output.exists():
         with np.load(output, allow_pickle=False) as cached:
             return {key: cached[key] for key in cached.files}
-    # Import lazily: the legacy module sets its own thread defaults at import.
-    from experiments.neural_SDE.generate_samples import _rollout_sde
     history = origin["history"]
     x, *_ = window_features(history[None])
     low, scale = history.min(), max(float(np.ptp(history)), 1e-8)
@@ -331,9 +331,7 @@ def run(root, cfg, resume=False, preflight=False):
     write_manifest(manifest_path, manifest)
     sinks = {}
     try:
-        # Import before selecting the experiment thread count; legacy import sets defaults.
-        from experiments.neural_SDE.generate_samples import _rollout_sde  # noqa: F401
-        torch.set_num_threads(cfg["threads"])
+        configure_threads(cfg["threads"])
         seed_everything(cfg["cohort_seed"], workers=True)
         frame, ids, excluded = load_input(cfg)
         frame.to_parquet(root / "input_prices.parquet", index=False)

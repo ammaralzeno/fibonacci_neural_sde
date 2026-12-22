@@ -15,15 +15,7 @@ import amgm.utils.common as common
 from amgm import config as amgm_config
 import amgm.utils.myplot as myplot
 from amgm.data.loading import load_sebx_am_data
-
-# For parallel run is necessary otherwise, torch will overload each vCPU
-# torch.set_num_threads(1)          # limit PyTorch to 1 thread for intra-op parallelism
-# torch.set_num_interop_threads(1)  # limit inter-op parallelism to 1 thread
-try:
-    torch.set_num_threads(16)
-    torch.set_num_interop_threads(2)
-except RuntimeError:
-    pass
+from amgm.utils.threads import configure_threads
 
 
 def _resolve_seed(seed_value):
@@ -896,6 +888,7 @@ def main(
 
 
 if __name__ == "__main__":
+    configure_threads()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(name)s | %(levelname)s | %(message)s",
