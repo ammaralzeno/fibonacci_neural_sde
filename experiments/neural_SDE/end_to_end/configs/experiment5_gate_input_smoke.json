@@ -1,0 +1,72 @@
+{
+  "classifier_samples": 300,
+  "classifier_epochs": 40,
+  "classifier_seeds": [1, 2],
+  "horizons": [
+    100,
+    252,
+    504
+  ],
+  "synthetic_shares": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "variants": {
+    "baseline": {},
+    "regional_variance": {
+      "gate_reg_mode": "regional_variance",
+      "entropy_beta": 7.0,
+      "entropy_beta_min": 1.5,
+      "expert_balance_lambda": 2.0,
+      "gate_temperature_max": 5.0,
+      "gate_temperature_min": 0.5,
+      "gate_temperature_decay_steps": 800
+    },
+    "baseline_gate_features": {
+      "model_cfg.gate_inputs": "features"
+    },
+    "regional_variance_gate_features": {
+      "gate_reg_mode": "regional_variance",
+      "entropy_beta": 7.0,
+      "entropy_beta_min": 1.5,
+      "expert_balance_lambda": 2.0,
+      "gate_temperature_max": 5.0,
+      "gate_temperature_min": 0.5,
+      "gate_temperature_decay_steps": 800,
+      "comparison_baseline": "regional_variance",
+      "model_cfg.gate_inputs": "features"
+    },
+    "regional_variance_vol_only": {
+      "gate_reg_mode": "regional_variance",
+      "entropy_beta": 7.0,
+      "entropy_beta_min": 1.5,
+      "expert_balance_lambda": 2.0,
+      "gate_temperature_max": 5.0,
+      "gate_temperature_min": 0.5,
+      "gate_temperature_decay_steps": 800,
+      "comparison_baseline": "regional_variance",
+      "model_cfg.gate_inputs": "features",
+      "model_cfg.gate_feature_set": "vol_only"
+    },
+    "regional_variance_h_plus_features": {
+      "gate_reg_mode": "regional_variance",
+      "entropy_beta": 7.0,
+      "entropy_beta_min": 1.5,
+      "expert_balance_lambda": 2.0,
+      "gate_temperature_max": 5.0,
+      "gate_temperature_min": 0.5,
+      "gate_temperature_decay_steps": 800,
+      "comparison_baseline": "regional_variance",
+      "model_cfg.gate_inputs": "h+features"
+    },
+    "MLP": {
+      "architecture": "MLP"
+    },
+    "PatchTST": {
+      "architecture": "PatchTST"
+    }
+  }
+}

@@ -471,6 +471,9 @@ class NeuralSDERunner(LightningModule):
             checkpoint["temperature_scheduler"] = (
                 self.temperature_scheduler.state_dict()
             )
+            model = getattr(self.model, "_orig_mod", self.model)
+            if hasattr(model, "gate_temperature"):
+                checkpoint["temperature_scheduler"]["applied_temperature"] = float(model.gate_temperature)
 
     def on_load_checkpoint(self, checkpoint):
         if (
@@ -484,11 +487,12 @@ class NeuralSDERunner(LightningModule):
             self.temperature_scheduler is not None
             and "temperature_scheduler" in checkpoint
         ):
-            self.temperature_scheduler.load_state_dict(
-                checkpoint["temperature_scheduler"]
-            )
-            # Evaluate scheduler at current step without advancing it
-            if self.temperature_scheduler.current_step < self.temperature_scheduler.warmup_steps:
+            state = checkpoint["temperature_scheduler"]
+            self.temperature_scheduler.load_state_dict(state)
+            # Older checkpoints only stored the step counter.
+            if "applied_temperature" in state:
+                t = state["applied_temperature"]
+            elif self.temperature_scheduler.current_step < self.temperature_scheduler.warmup_steps:
                 t = self.temperature_scheduler.t_max
             elif self.temperature_scheduler.current_step >= (self.temperature_scheduler.warmup_steps + self.temperature_scheduler.decay_steps):
                 t = self.temperature_scheduler.t_min

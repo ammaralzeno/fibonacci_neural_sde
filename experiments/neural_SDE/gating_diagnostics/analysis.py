@@ -57,12 +57,15 @@ def load_moe_checkpoint(path):
     return runner.eval(), checkpoint
 
 
-def load_prices(path, issue_ids):
+def load_prices(path, issue_ids=None):
     """Read only needed columns in chunks; deliberately bypass dataset cache-writing loaders."""
+    with Path(path).open(encoding="utf-8-sig") as stream:
+        separator = "\t" if "\t" in stream.readline() else ","
+    selected = None if issue_ids is None else set(issue_ids)
     frames = []
-    for chunk in pd.read_csv(path, sep="\t", usecols=["IssueId", "Date", "ClAdjLoc"],
+    for chunk in pd.read_csv(path, sep=separator, usecols=["IssueId", "Date", "ClAdjLoc"],
                              dtype={"IssueId": str}, chunksize=250000):
-        frames.append(chunk[chunk.IssueId.isin(issue_ids)])
+        frames.append(chunk if selected is None else chunk[chunk.IssueId.isin(selected)])
     frame = pd.concat(frames, ignore_index=True)
     frame["Date"] = pd.to_datetime(frame.Date)
     return frame.sort_values(["IssueId", "Date"])
@@ -126,8 +129,9 @@ def export_gate_features(x):
 
 def collect_real_gates(runner, prices, issue_ids, lookback=252, horizon=100):
     samples, events, segments, exclusions = [], [], [], []
+    stocks = {iid: group for iid, group in prices.groupby("IssueId", sort=False)}
     for iid in issue_ids:
-        group = prices[prices.IssueId == iid].sort_values("Date")
+        group = stocks.get(iid, prices.iloc[:0]).sort_values("Date")
         if group.Date.duplicated().any():
             exclusions.append(dict(issue_id=iid, reason="duplicate dates; excluded entire stock"))
             continue
@@ -198,9 +202,12 @@ def event_summary(events):
     return pd.DataFrame(rows)
 
 
-def analyze_checkpoint(checkpoint_path, output_dir, issue_ids=None, seed=1, data_path=None, training_run=None):
+def analyze_checkpoint(checkpoint_path, output_dir, issue_ids=None, seed=1, data_path=None, training_run=None,
+                       *, all_stocks=False):
     """Generate offline diagnostics into an existing run or a fresh analysis directory."""
     from .plots import render_report
+    if all_stocks and (issue_ids is not None or training_run is not None):
+        raise ValueError("All-stock evaluation requires a checkpoint and a separate output directory")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_path = Path(checkpoint_path).resolve()
@@ -217,20 +224,29 @@ def analyze_checkpoint(checkpoint_path, output_dir, issue_ids=None, seed=1, data
             raise ValueError("Checkpoint does not match this training run's best checkpoint")
     elif manifest.get("training_history"):
         raise ValueError("Specify --training-run to attach training history; otherwise use a fresh output directory")
-    if issue_ids is None:
-        issue_ids = manifest.get("issue_ids") or checkpoint["hyper_parameters"]["dset_cfg"].get("issue_ids")
-    if not issue_ids:
-        raise ValueError("This checkpoint does not record randomly selected stocks. Supply --issue-ids-file or --training-run")
-    issue_ids = sorted(set(str(i) for i in issue_ids))
     lookback = int(runner.dset_cfg["lookback_window"])
     if lookback != 252:
         raise ValueError("This experiment specifies a 252-observation lookback; checkpoint differs")
     if data_path is None:
         from amgm import config
         data_path = config.am_dataset_dir / "security_data.txt"
+    if all_stocks:
+        prices = load_prices(data_path)
+        issue_ids = sorted(prices.IssueId.dropna().unique())
+    else:
+        if issue_ids is None:
+            issue_ids = manifest.get("issue_ids") or checkpoint["hyper_parameters"]["dset_cfg"].get("issue_ids")
+        if not issue_ids:
+            raise ValueError("This checkpoint does not record randomly selected stocks. Supply --issue-ids-file, "
+                             "--training-run, or --all-stocks")
+        issue_ids = sorted(set(str(i) for i in issue_ids))
+        prices = load_prices(data_path, issue_ids)
+    if not len(issue_ids):
+        raise ValueError("The price file contains no stock identifiers")
     manifest.update(dict(
         checkpoint=str(checkpoint_path), checkpoint_sha256=hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
         checkpoint_epoch=checkpoint.get("epoch"), issue_ids=issue_ids, analysis_seed=seed,
+        evaluation_scope="all_input_stocks" if all_stocks else "selected_stocks",
         configuration=manifest.get("configuration", checkpoint["hyper_parameters"]),
         training_history=bool(training_run),
         experiment1_status=manifest.get("experiment1_status", "unavailable: cannot reconstruct training history from a checkpoint"),
@@ -241,7 +257,6 @@ def analyze_checkpoint(checkpoint_path, output_dir, issue_ids=None, seed=1, data
         data_source=str(Path(data_path).resolve()),
     ))
     print("Reading evaluation prices and computing real-trajectory gates...", flush=True)
-    prices = load_prices(data_path, issue_ids)
     samples, events, segments, exclusions = collect_real_gates(runner, prices, issue_ids)
     aggregate = samples[samples["aggregate"]]
     print(f"Analyzing {len(aggregate)} windows, {aggregate.issue_id.nunique()} stocks, {len(events)} events...", flush=True)
